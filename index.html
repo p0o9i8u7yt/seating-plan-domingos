@@ -150,8 +150,9 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
   .people{max-height:none}
   .chip{min-height:44px}
   #copy{flex:1 1 100%}
-  body .bulk .gs,body .rowbox .gs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+  body .bulk .gs,body .rowbox .gs:not(#seatGs){flex-wrap:nowrap;overflow-x:auto;padding:3px 3px 6px}
   body .rowbox .gs button{flex:none}
+  #seatGs button{min-height:40px;padding:0 11px;font-size:13px}
   body .bulk .gs button{flex:none}
   .bulk .hd .row{width:100%}
   body .bulk .hd .row .btn{flex:1;padding:0 8px}
@@ -174,6 +175,7 @@ body.selmode main{padding-bottom:170px}
 .rowbox{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px}
 .rowbox .gs{display:flex;flex-wrap:wrap;gap:6px}
 .rowbox .gs button{min-height:40px;padding:0 12px;border-radius:20px;border:1px solid #0002;font-weight:600;font-size:14px;cursor:pointer}
+.rowbox .gs button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
 .rowbox .gs .clr{background:var(--seat);color:var(--ink);border-color:var(--line)}
 .svcs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .svc{min-height:44px;border-radius:8px;border:1.5px solid var(--line);background:var(--seat);font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
@@ -232,7 +234,7 @@ body.selmode main{padding-bottom:170px}
         <label>Nombre<input type="text" id="edName" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Escribí y elegí: S → Samir…"></label>
         <div class="sug" id="sug"></div>
         <div><div style="font-size:14px;font-weight:600;margin-bottom:4px">Se queda también en</div><div class="svcs" id="edSvcs"></div></div>
-        <label>Grupo<select id="edGroup"></select></label>
+        <div class="rowbox" style="border-top:0;padding-top:0"><div style="font-size:14px;font-weight:600">Tag de este asiento</div><div class="gs" id="seatGs"></div><select id="edGroup" hidden aria-hidden="true"></select></div>
         <div class="row"><button class="btn pri" id="edSave">Guardar</button><button class="btn" id="edClear">Vaciar asiento</button></div>
         <div class="rowbox"><div style="font-size:14px;font-weight:600" id="rowTitle">Cambiar toda la fila</div><div class="mute" style="font-size:13px">Solo este lado. Los nombres escritos se mantienen.</div><div class="gs" id="rowGs"></div></div>
         <div class="mute" id="edBy"></div>
@@ -340,8 +342,13 @@ function renderEd(){
   $('edGroup').value=v.group||'';
   renderSvcs();
   renderRowGs();
+  renderSeatGs();
   renderSug();
   $('edBy').textContent=v.at?`Último cambio: ${who(v.by)} · ${ago(v.at)}`:'';
+}
+function renderSeatGs(){
+  const id=st.sel;if(!id)return;const cur=(st.seats[id]||{}).group||'';
+  $('seatGs').innerHTML=Object.entries(G).filter(([k])=>k).map(([k,g])=>`<button data-g="${k}" aria-pressed="${cur===k}" style="background:${g.c};color:${g.t}">${cur===k?'✓ ':''}${g.l}</button>`).join('')+(cur?'<button data-g="" class="clr">Quitar tag</button>':'');
 }
 function renderRowGs(){
   const id=st.sel;if(!id)return;const r=parseInt(id),S=id.match(/[AB]/)[0],n=rowSeats(r,S).length;
@@ -527,6 +534,7 @@ $('edName').addEventListener('blur',saveEd);
 $('edGroup').onchange=saveEd;
 $('edClear').onclick=()=>{if(st.sel){write(st.sel,null);$('edName').value=''}};
 $('undo').onclick=undo;
+$('seatGs').onclick=e=>{const b=e.target.closest('button[data-g]');if(!b||!st.sel)return;const cur=(st.seats[st.sel]||{}).group||'';$('edGroup').value=b.dataset.g===cur?'':b.dataset.g;saveEd();renderSeatGs()};
 $('rowGs').onclick=e=>{const b=e.target.closest('button[data-g]');if(b)rowApply(b.dataset.g)};
 $('edSvcs').onclick=e=>{const b=e.target.closest('.svc');if(b&&!b.disabled)toggleSvc(b.dataset.k)};
 $('edName').addEventListener('input',renderSug);
