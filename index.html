@@ -210,7 +210,7 @@ body.selmode main{padding-bottom:170px}
       </div>
       <div class="grp">
         <select id="copy" aria-label="Cargar plan o preset"><option value="">Presets y copiar…</option></select>
-        <select id="dl" aria-label="Descargar"><option value="">Descargar…</option><option value="pdf">PDF (las 4 reuniones)</option><option value="gs">Google Sheets (esta reunión)</option></select>
+        <select id="dl" aria-label="Descargar"><option value="">Descargar…</option><option value="pdf">PDF (esta reunión)</option><option value="gs">Google Sheets (esta reunión)</option></select>
         <button class="btn" id="selBtn" aria-pressed="false">Seleccionar</button>
         <button class="btn" id="undo" title="Deshacer (Ctrl+Z)">Deshacer</button>
         <button class="btn sq" id="zout" aria-label="Alejar">−</button>
@@ -678,7 +678,7 @@ async function exportPDF(){
   const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
   const M=10,LW=8,W=297-2*M-2*LW,cw=W/23,gap=0.8;
   const RH=[26,26,26,26,7,19,19,7],ys=[];let acc=40;for(const h of RH){ys.push(acc);acc+=h+1}
-  SVCS.forEach(([k,l],pi)=>{
+  SVCS.filter(([k])=>k===st.svc).forEach(([k,l],pi)=>{
     if(pi)doc.addPage();
     const seats=st.day[st.date+'_'+k]||{};
     doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(17);doc.text(`Plan de asientos · ${dateLabel()} · ${l}`,M,14);
@@ -712,7 +712,7 @@ async function exportPDF(){
       doc.setFont('helvetica','normal');doc.setFontSize(5.5);doc.setTextColor(120);doc.text(String(c.i),x+w/2,y+3,{align:'center'});
     }
   });
-  doc.save(`seating-${st.date}.pdf`);
+  doc.save(`seating-${st.date}-${st.svc}.pdf`);
 }
 function sheetHTML(){
   const seats=st.seats,l=svcLabel();const cellOf={};for(const c of layoutCells())cellOf[c.r+'_'+c.x]=c;
