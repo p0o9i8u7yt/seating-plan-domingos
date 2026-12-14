@@ -89,7 +89,9 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-size:14px;display:none;z-index:9;max-width:calc(100% - 32px)}
 .confirm{display:none;background:light-dark(#fff1f1,#2a1213);border:1px solid var(--red);border-radius:10px;padding:12px;margin-bottom:12px;gap:10px;align-items:center;flex-wrap:wrap}
 .note{font-size:13px;color:var(--mute);margin-top:8px}
-.secsw,.edx,.sug{display:none}
+.secsw,.edx{display:none}
+.sug{display:flex}
+.sug .chip.top{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
 .sug{flex-wrap:wrap;gap:6px}
 .map.m{display:grid;grid-template-columns:24px repeat(11,minmax(0,1fr)) 12px;column-gap:3px;row-gap:5px;width:100%;zoom:1}
 .map.m.b{grid-template-columns:12px repeat(11,minmax(0,1fr)) 24px}
@@ -144,7 +146,6 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
   #edCard.open::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
   .edx{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}
   .edx span{flex:1}
-  .sug{display:flex}
   .ed .row .btn{flex:1}
   .people{max-height:none}
   .chip{min-height:44px}
@@ -228,7 +229,7 @@ body.selmode main{padding-bottom:170px}
       <div class="edx"><button class="btn sq" id="edPrev" aria-label="Asiento anterior">‹</button><span></span><button class="btn sq" id="edNext" aria-label="Asiento siguiente">›</button><button class="btn" id="edClose">Cerrar</button></div>
       <h2 id="edTitle">Elegí un asiento</h2>
       <div class="ed" id="ed" hidden>
-        <label>Nombre<input type="text" id="edName" list="plist" autocomplete="off" placeholder="Nombre y apellido"></label>
+        <label>Nombre<input type="text" id="edName" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Escribí y elegí: S → Samir…"></label>
         <div class="sug" id="sug"></div>
         <div><div style="font-size:14px;font-weight:600;margin-bottom:4px">Se queda también en</div><div class="svcs" id="edSvcs"></div></div>
         <label>Grupo<select id="edGroup"></select></label>
@@ -373,11 +374,20 @@ async function toggleSvc(k){
   else{await applyMany([[id,{name:v.name,group:v.group},pk]]);toast(o&&o.name?`${v.name} reemplaza a ${o.name} a las ${k.slice(0,2)}:${k.slice(2)}`:`${v.name} también a las ${k.slice(0,2)}:${k.slice(2)}`)}
   renderSvcs();
 }
+const fold=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function suggest(q){
+  q=fold(q.trim());const pm=placedOf(),cur=fold((st.seats[st.sel]||{}).name||'');
+  const all=[...new Set([...st.people,...Object.values(st.seats).map(v=>v.name).filter(Boolean)])];
+  const score=n=>{const f=fold(n);if(!q)return 3;if(f.startsWith(q))return 0;if(f.split(/\s+/).some(w=>w.startsWith(q)))return 1;if(q.length>=3&&f.includes(q))return 2;return 9};
+  return all.filter(n=>fold(n)!==cur||q).map(n=>[n,score(n)]).filter(([,sc])=>sc<9)
+    .sort((a,b)=>a[1]-b[1]||(!!pm[a[0].toLowerCase()])-(!!pm[b[0].toLowerCase()])||a[0].localeCompare(b[0],'es')).map(([n])=>n);
+}
 function renderSug(){
-  if(!MQ.matches||!st.sel){$('sug').innerHTML='';return}
-  const q=$('edName').value.trim().toLowerCase(),pm=placedOf(),cur=(st.seats[st.sel]||{}).name||'';
-  const list=[...new Set([...st.people,...Object.values(st.seats).map(v=>v.name).filter(Boolean)])].filter(n=>n!==cur&&(!q||n.toLowerCase().includes(q))).sort((a,b)=>(!!pm[a.toLowerCase()])-(!!pm[b.toLowerCase()])||a.localeCompare(b,'es')).slice(0,8);
-  $('sug').innerHTML=list.map(n=>`<button class="chip${pm[n.toLowerCase()]?' placed':''}" data-n="${esc(n)}">${esc(n)}${pm[n.toLowerCase()]?`<em>${short(pm[n.toLowerCase()])}</em>`:''}</button>`).join('');
+  if(!st.sel){$('sug').innerHTML='';return}
+  const q=$('edName').value,pm=placedOf();
+  if(q.trim()&&fold(q.trim())===fold((st.seats[st.sel]||{}).name||'')){$('sug').innerHTML='';return}
+  const list=suggest(q).slice(0,q.trim()?10:8);
+  $('sug').innerHTML=list.map((n,i)=>`<button class="chip${pm[n.toLowerCase()]?' placed':''}${i===0&&q.trim()?' top':''}" data-n="${esc(n)}">${esc(n)}${pm[n.toLowerCase()]?`<em>${short(pm[n.toLowerCase()])}</em>`:''}</button>`).join('');
 }
 function who(b){return b||'alguien del equipo'}
 function ago(t){const m=Math.round((Date.now()-t)/60000);if(m<1)return'recién';if(m<60)return`hace ${m} min`;const h=Math.round(m/60);if(h<24)return`hace ${h} h`;return`hace ${Math.round(h/24)} d`}
@@ -508,7 +518,11 @@ const saveEd=()=>{if(!st.sel)return;const id=st.sel,v=st.seats[id]||{};const n=$
   st.undo.push(list.map(([i,,pk])=>{const o=(st.day[pk||plan()]||{})[i];return[i,o?{...o}:null,pk]}));
   applyMany(list);if(links.length&&n)toast('Cambiado también en '+links.map(k=>k.slice(0,2)+':'+k.slice(2)).join(' y '))};
 $('edSave').onclick=()=>{saveEd();toast('Guardado')};
-$('edName').addEventListener('keydown',e=>{if(e.key==='Enter'){saveEd();toast('Guardado')}});
+$('edName').addEventListener('keydown',e=>{
+  if(e.key==='Enter'||(e.key==='Tab'&&!e.shiftKey)){const q=$('edName').value.trim(),top=q&&suggest(q)[0];
+    if(top&&fold(top)!==fold(q)&&fold(top).split(/\s+/).concat(fold(top)).some(w=>w.startsWith(fold(q)))){e.preventDefault();$('edName').value=top;placePerson(top,st.sel);toast(top+' → '+short(st.sel));return}
+    if(e.key==='Enter'){saveEd();toast('Guardado')}}
+});
 $('edName').addEventListener('blur',saveEd);
 $('edGroup').onchange=saveEd;
 $('edClear').onclick=()=>{if(st.sel){write(st.sel,null);$('edName').value=''}};
