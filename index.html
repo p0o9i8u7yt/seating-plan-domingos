@@ -210,7 +210,7 @@ body.selmode main{padding-bottom:170px}
       </div>
       <div class="grp">
         <select id="copy" aria-label="Cargar plan o preset"><option value="">Presets y copiar…</option></select>
-        <select id="dl" aria-label="Descargar"><option value="">Descargar…</option><option value="pdf">PDF (las 4 reuniones)</option><option value="xlsx">Excel (las 4 reuniones)</option></select>
+        <select id="dl" aria-label="Descargar"><option value="">Descargar…</option><option value="pdf">PDF (las 4 reuniones)</option><option value="gs">Google Sheets (esta reunión)</option></select>
         <button class="btn" id="selBtn" aria-pressed="false">Seleccionar</button>
         <button class="btn" id="undo" title="Deshacer (Ctrl+Z)">Deshacer</button>
         <button class="btn sq" id="zout" aria-label="Alejar">−</button>
@@ -714,49 +714,46 @@ async function exportPDF(){
   });
   doc.save(`seating-${st.date}.pdf`);
 }
-async function exportXLSX(){
-  await loadJS('vendor/exceljs.min.js');
-  const wb=new ExcelJS.Workbook();wb.creator='Plan de asientos';
-  const ARGB=h=>'FF'+h.slice(1).toUpperCase();
-  const thin={style:'thin',color:{argb:'FFBFBFBF'}};const B={top:thin,left:thin,bottom:thin,right:thin};
-  const black={type:'pattern',pattern:'solid',fgColor:{argb:'FF1A1A1A'}};
-  const RW={1:4,2:5,3:6,4:7,9:9,10:10};
-  for(const[k,l]of SVCS){
-    const ws=wb.addWorksheet(l.replace(':','.'),{pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:1,paperSize:9}});
-    const seats=st.day[st.date+'_'+k]||{};
-    ws.columns=Array.from({length:25},(_,i)=>({width:i===0||i===24?6:i===12?5:5.2}));
-    const C=x=>x+2; // seat x -> column (A=1 is label)
-    ws.mergeCells(1,1,1,25);Object.assign(ws.getCell(1,1),{value:`PLAN DE ASIENTOS · ${dateLabel().toUpperCase()} · ${l}`});ws.getCell(1,1).font={bold:true,size:14};ws.getCell(1,1).alignment={horizontal:'center'};
-    ws.mergeCells(2,2,2,24);const pc=ws.getCell(2,2);pc.value='PLATAFORMA';pc.fill=black;pc.font={bold:true,color:{argb:'FFFFFFFF'},size:12};pc.alignment={horizontal:'center'};
-    ws.mergeCells(3,2,3,12);ws.getCell(3,2).value='SECCIÓN A';ws.mergeCells(3,14,3,24);ws.getCell(3,14).value='SECCIÓN B';
-    for(const c of [2,14]){ws.getCell(3,c).font={bold:true};ws.getCell(3,c).alignment={horizontal:'center'}}
-    ws.getCell(3,1).value='FILA';ws.getCell(3,25).value='FILA';
-    ws.mergeCells(3,13,11,13);const ai=ws.getCell(3,13);ai.value='PASILLO';ai.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF9B0000'}};ai.font={bold:true,color:{argb:'FFFFFFFF'}};ai.alignment={textRotation:90,vertical:'middle',horizontal:'center'};
-    for(const[r,row]of Object.entries(RW)){ws.getRow(row).height=r<=4?100:70;for(const col of [1,25]){const x=ws.getCell(row,col);x.value=+r;x.font={bold:true};x.alignment={vertical:'middle',horizontal:'center'}}}
-    ws.getRow(8).height=18;ws.getRow(11).height=18;
-    const band=(row,c0,c1,txt)=>{ws.mergeCells(row,c0,row,c1);const x=ws.getCell(row,c0);x.value=txt;x.fill=black;x.font={color:{argb:'FFAAAAAA'},size:9};x.alignment={horizontal:'center',vertical:'middle'}};
-    band(8,2,12,'Filas 5 a 8 · ubicación libre');band(8,14,24,'Filas 5 a 8 · ubicación libre');
-    for(const row of [9,10]){band(row,5,12,'ubicación libre');band(row,14,21,'ubicación libre')}
-    band(11,2,12,'Fila 11 · ubicación libre');band(11,14,24,'Fila 11 · ubicación libre');
-    for(const[row,lab]of [[8,'5-8'],[11,'11']])for(const col of [1,25]){ws.getCell(row,col).value=lab;ws.getCell(row,col).alignment={horizontal:'center'}}
-    for(const c of layoutCells()){
-      const x=ws.getCell(RW[c.r],C(c.x));
-      if(c.off){x.fill=black;continue}
-      const v=seats[c.id],g=v&&G[v.group||''];
-      x.value=cellLabel(v)||null;x.border=B;
-      x.alignment={textRotation:90,vertical:'bottom',horizontal:'center',wrapText:true};
-      x.font={size:9,bold:!!(v&&v.name),color:{argb:g&&g.t?ARGB(g.t):'FF111111'}};
-      if(g&&g.c)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:ARGB(g.c)}};
-      else if(c.r<=2)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF1F1'}};
-    }
+function sheetHTML(){
+  const seats=st.seats,l=svcLabel();const cellOf={};for(const c of layoutCells())cellOf[c.r+'_'+c.x]=c;
+  const td=(txt,st2,attr='')=>`<td ${attr} style="border:1px solid #bfbfbf;${st2}">${esc(txt)}</td>`;
+  const blk='background:#1a1a1a;color:#aaaaaa;text-align:center;';
+  let h=`<table style="border-collapse:collapse;font-family:Arial;font-size:10pt">`;
+  h+=`<tr><td colspan="25" style="font-weight:bold;font-size:14pt;text-align:center">PLAN DE ASIENTOS · ${esc(dateLabel().toUpperCase())} · ${l}</td></tr>`;
+  h+=`<tr><td></td><td colspan="23" style="background:#000000;color:#ffffff;font-weight:bold;text-align:center">PLATAFORMA</td><td></td></tr>`;
+  h+=`<tr><td style="font-weight:bold;text-align:center">FILA</td><td colspan="11" style="font-weight:bold;text-align:center">SECCIÓN A</td><td rowspan="9" style="background:#9b0000;color:#ffffff;font-weight:bold;text-align:center;vertical-align:middle">PASILLO</td><td colspan="11" style="font-weight:bold;text-align:center">SECCIÓN B</td><td style="font-weight:bold;text-align:center">FILA</td></tr>`;
+  const seatRow=r=>{let x=`<td style="font-weight:bold;text-align:center">${r}</td>`;
+    for(const xs of [[0,11],[12,23]]){for(let xi=xs[0];xi<xs[1];xi++){const c=cellOf[r+'_'+xi];
+      if(!c){x+=td('ubicación libre',blk);continue}
+      if(c.off){x+=td('','background:#1a1a1a;');continue}
+      const v=seats[c.id],g=v&&G[v.group||''];const bg=g&&g.c?g.c:(r<=2?'#fff1f1':'#ffffff'),fg=g&&g.t?g.t:'#111111';
+      x+=td(cellLabel(v),`background:${bg};color:${fg};${v&&v.name?'font-weight:bold;':''}`)}}
+    return '<tr>'+x+`<td style="font-weight:bold;text-align:center">${r}</td></tr>`};
+  for(const r of [1,2,3,4])h+=seatRow(r);
+  h+=`<tr><td style="text-align:center">5-8</td><td colspan="11" style="${blk}">Filas 5 a 8 · ubicación libre</td><td colspan="11" style="${blk}">Filas 5 a 8 · ubicación libre</td><td style="text-align:center">5-8</td></tr>`;
+  for(const r of [9,10])h+=seatRow(r);
+  h+=`<tr><td style="text-align:center">11</td><td colspan="11" style="${blk}">Fila 11 · ubicación libre</td><td colspan="11" style="${blk}">Fila 11 · ubicación libre</td><td style="text-align:center">11</td></tr>`;
+  return h+'</table>';
+}
+async function copyHTML(html){
+  const plain=html.replace(/<\/td>/g,'\t').replace(/<\/tr>/g,'\n').replace(/<[^>]+>/g,'');
+  if(window.ClipboardItem&&navigator.clipboard?.write){
+    try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);return true}catch(e){}
   }
-  const buf=await wb.xlsx.writeBuffer();
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=`seating-${st.date}.xlsx`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+  const d=document.createElement('div');d.contentEditable='true';d.style.cssText='position:fixed;left:-9999px;top:0';d.innerHTML=html;document.body.appendChild(d);
+  const r=document.createRange();r.selectNodeContents(d);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);
+  let ok=false;try{ok=document.execCommand('copy')}catch(e){}sel.removeAllRanges();d.remove();return ok;
 }
 $('dl').onchange=async e=>{
   const v=e.target.value;e.target.value='';if(!v)return;
+  if(v==='gs'){
+    const ok=await copyHTML(sheetHTML());
+    if(!ok){toast('No se pudo copiar en este navegador');return}
+    if(await ask(`Copié el plan de las ${svcLabel()}. Abrí Google Sheets y pegá en la celda A1 (mantener apretado › Pegar, o Ctrl+V).`,'Abrir Google Sheets'))window.open('https://sheets.new','_blank');
+    return;
+  }
   toast('Preparando descarga…');
-  try{if(st.mode==='live')await fetchPlan();v==='pdf'?await exportPDF():await exportXLSX();toast('Descarga lista')}catch(err){console.error(err);toast('No se pudo generar el archivo')}
+  try{if(st.mode==='live')await fetchPlan();await exportPDF();toast('Descarga lista')}catch(err){console.error(err);toast('No se pudo generar el archivo')}
 };
 
 // boot
