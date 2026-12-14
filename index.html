@@ -209,7 +209,7 @@ body.selmode main{padding-bottom:170px}
         <input type="search" id="find" placeholder="Buscar persona en el mapa" aria-label="Buscar persona">
       </div>
       <div class="grp">
-        <select id="copy" aria-label="Cargar plan o preset"><option value="">Presets y copiar…</option></select>
+        <select id="copy" aria-label="Presets"><option value="">Presets…</option></select>
         <select id="dl" aria-label="Descargar"><option value="">Descargar…</option><option value="pdf">PDF (esta reunión)</option><option value="gs">Google Sheets (esta reunión)</option></select>
         <button class="btn" id="selBtn" aria-pressed="false">Seleccionar</button>
         <button class="btn" id="undo" title="Deshacer (Ctrl+Z)">Deshacer</button>
@@ -612,9 +612,8 @@ function fillCopy(){
   const d=new Date(st.date+'T12:00:00');d.setDate(d.getDate()-7);const prev=ymd(d);
   const opts=SVCS.filter(([k])=>k!==st.svc).map(([k,l])=>[`${st.date}_${k}`,`Reunión ${l} de este domingo`]).concat([[`${prev}_${st.svc}`,'Esta reunión, domingo anterior']]);
   const names=Object.keys(st.presets).sort((a,b)=>a.localeCompare(b,'es'));
-  $('copy').innerHTML='<option value="">Presets y copiar…</option>'
+  $('copy').innerHTML='<option value="">Presets…</option>'
     +(names.length?`<optgroup label="Aplicar preset">${names.map(n=>`<option value="p:${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>`:'')
-    +`<optgroup label="Copiar de">${opts.map(([v,l])=>`<option value="c:${v}">${l}</option>`).join('')}</optgroup>`
     +`<optgroup label="Presets"><option value="save">Guardar este plan como preset…</option>${names.map(n=>`<option value="d:${esc(n)}">Borrar preset: ${esc(n)}</option>`).join('')}</optgroup>`;
 }
 async function loadPresets(){
