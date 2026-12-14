@@ -127,7 +127,27 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
   .ed .row .btn{flex:1}
   .people{max-height:none}
   .chip{min-height:44px}
+  #copy{flex:1 1 100%}
+  body .bulk .gs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+  body .bulk .gs button{flex:none}
+  .bulk .hd .row{width:100%}
+  body .bulk .hd .row .btn{flex:1;padding:0 8px}
+  body.selmode main{padding-bottom:150px}
 }
+#selBtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rn[data-r]{cursor:pointer;border-radius:6px}
+.rn[data-r]:hover{background:var(--line)}
+.selmode .rn[data-r]{background:var(--line)}
+.seat.msel{outline:3px solid var(--red);outline-offset:1px;filter:saturate(1.2)}
+.seat.msel::after{content:"✓";position:absolute;top:2px;left:0;right:0;text-align:center;font-size:12px;font-weight:700;color:var(--red)}
+.bulk{display:none;position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--bg);border-top:2px solid var(--red);box-shadow:0 -10px 40px #0004;padding:12px max(3vw,16px) calc(12px + env(safe-area-inset-bottom,0px))}
+.bulk.on{display:block}
+.bulk .in{max-width:1240px;margin:auto;display:grid;gap:10px}
+.bulk .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.bulk .gs{display:flex;flex-wrap:wrap;gap:6px}
+.bulk .gs button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #0002;font-weight:600;cursor:pointer}
+.bulk .gs button:disabled{opacity:.4;cursor:default}
+body.selmode main{padding-bottom:170px}
 @media(prefers-reduced-motion:reduce){.seat,.seat.flash{transition:none;animation:none}}
 </style>
 <script>window.SEATING_CONFIG={url:"https://xpsbhdhudfxonhvddtrt.supabase.co",key:"sb_publishable_zP-BkYFwndPQxBJYs0FlCA_-9ZP6-SB"};</script>
@@ -155,6 +175,7 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
       </div>
       <div class="grp">
         <select id="copy" aria-label="Copiar plan"><option value="">Copiar plan de…</option></select>
+        <button class="btn" id="selBtn" aria-pressed="false">Seleccionar</button>
         <button class="btn" id="undo" title="Deshacer (Ctrl+Z)">Deshacer</button>
         <button class="btn sq" id="zout" aria-label="Alejar">−</button>
         <button class="btn sq" id="zin" aria-label="Acercar">+</button>
@@ -163,7 +184,7 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
     <div class="secsw" id="secsw" role="group" aria-label="Sección"><button data-s="A" aria-pressed="true">Sección A</button><button data-s="B" aria-pressed="false">Sección B</button></div>
     <div class="mapwrap" id="wrap"><div class="map" id="map"></div></div>
     <div class="legend" id="legend"></div>
-    <p class="note" id="hint">Tocá un asiento para escribir un nombre, o arrastrá una persona de la lista hasta el asiento. Arrastrá un asiento sobre otro para intercambiarlos.</p>
+    <p class="note" id="hint">Tocá un asiento para escribir un nombre, o arrastrá una persona de la lista hasta el asiento. Para apartar una fila entera para un grupo, tocá el número de fila.</p>
   </section>
   <aside>
     <div class="card">
@@ -197,6 +218,10 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
     </div>
   </aside>
 </main>
+<div class="bulk" id="bulk"><div class="in">
+  <div class="hd"><strong id="bulkN">Tocá asientos o un número de fila</strong><div class="row" style="display:flex;gap:8px"><button class="btn" id="bulkClear">Vaciar</button><button class="btn" id="bulkNone">Ninguno</button><button class="btn pri" id="bulkDone">Listo</button></div></div>
+  <div class="gs" id="bulkGs"></div>
+</div></div>
 <div class="toast" id="toast"></div>
 <script src="supabase.js"></script>
 <script>
@@ -204,8 +229,8 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
 const $=s=>document.getElementById(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SVCS=[['1030','10:30'],['1230','12:30'],['1730','17:30'],['2000','20:00']];
-const G={'':{l:'Persona',c:'',t:''},youth:{l:'YOUTH',c:'#fff1cc',t:'#8a5a00'},pwh:{l:'PWH',c:'#ffe2cc',t:'#9c4206'},banda:{l:'Banda',c:'#fde69a',t:'#5a4500'},eventos:{l:'Eventos',c:'#fff5a8',t:'#4f4700'},prev:{l:'Prevención',c:'#dedede',t:'#2b2b2b'},social:{l:'Social Media',c:'#e3d9f6',t:'#43336f'},prod:{l:'Productor Creativo',c:'#d4efd0',t:'#1f541a'},lider:{l:'Líder de reunión',c:'#d6e6fb',t:'#1b4478'},pastoral:{l:'Cuidado Pastoral',c:'#fadbe5',t:'#7d1f40'},inhab:{l:'Inhabilitado',c:'#1b1b1b',t:'#ffffff'}};
-const SH={inhab:'Bloq.',prev:'Prev.',social:'Social',prod:'Prod.',lider:'Líder',pastoral:'Pastoral'};
+const G={'':{l:'Persona',c:'',t:''},youth:{l:'YOUTH',c:'#fff1cc',t:'#8a5a00'},pwh:{l:'PWH',c:'#ffe2cc',t:'#9c4206'},banda:{l:'Banda',c:'#fde69a',t:'#5a4500'},eventos:{l:'Eventos',c:'#fff5a8',t:'#4f4700'},prev:{l:'Prevención',c:'#dedede',t:'#2b2b2b'},social:{l:'Social Media',c:'#e3d9f6',t:'#43336f'},prod:{l:'Productor Creativo',c:'#d4efd0',t:'#1f541a'},lider:{l:'Líder de reunión',c:'#d6e6fb',t:'#1b4478'},pastoral:{l:'Cuidado Pastoral',c:'#fadbe5',t:'#7d1f40'},reservado:{l:'Reservado',c:'#ffd3d6',t:'#8f0f17'},frontline:{l:'Frontline',c:'#cdeef0',t:'#0b5559'},inhab:{l:'Inhabilitado',c:'#1b1b1b',t:'#ffffff'}};
+const SH={inhab:'Bloq.',prev:'Prev.',social:'Social',prod:'Prod.',lider:'Líder',pastoral:'Pastoral',reservado:'Reserv.',frontline:'Front'};
 const OFF=new Set(['1B11','4B02','4B03','4B04','4B05','4B06','4B07','4B08','4B09','4B10','4B11']);
 const sid=(r,s,i)=>r+s+String(i).padStart(2,'0');
 const seatName=id=>`Fila ${parseInt(id)} · Sección ${id.match(/[AB]/)[0]} · asiento ${parseInt(id.slice(-2))}`;
@@ -225,6 +250,7 @@ const next=new Date(today);next.setDate(today.getDate()+((7-today.getDay())%7));
 const fmt=new Intl.DateTimeFormat('es-AR',{weekday:'long',day:'numeric',month:'long'});
 const dates=[];for(let k=-3;k<=8;k++){const d=new Date(next);d.setDate(next.getDate()+7*k);dates.push(d)}
 $('date').innerHTML=dates.map(d=>`<option value="${ymd(d)}">${fmt.format(d).replace(/^./,c=>c.toUpperCase())}</option>`).join('');
+st.multi=new Set();st.selMode=false;
 st.date=ymd(next);$('date').value=st.date;
 const plan=()=>`${st.date}_${st.svc}`;
 
@@ -241,14 +267,14 @@ function seatHTML(id){
   const filled=!!(v.name||v.group);const rsv=parseInt(id)<=2;
   const label=MQ.matches?(v.name?v.name.split(' ')[0]:(v.group?(SH[v.group]||g.l):'')):(v.name||(v.group?g.l:'Libre'));
   const style=g.c?`background:${g.c};color:${g.t};border-color:${g.c}`:'';
-  return `<button class="seat${filled?'':' empty'}${rsv?' rsv':''}${st.sel===id?' sel':''}" data-id="${id}" draggable="true" style="${style}" title="${esc(seatName(id)+': '+label)}"><span>${esc(label)}</span><b>${parseInt(id.slice(-2))}</b></button>`;
+  return `<button class="seat${filled?'':' empty'}${rsv?' rsv':''}${st.sel===id?' sel':''}${st.multi&&st.multi.has(id)?' msel':''}" data-id="${id}" draggable="true" style="${style}" title="${esc(seatName(id)+': '+label)}"><span>${esc(label)}</span><b>${parseInt(id.slice(-2))}</b></button>`;
 }
 function seatsRow(r,s){let h='';for(let i=1;i<=11;i++){const id=sid(r,s,i);h+=OFF.has(id)?'<div class="off"></div>':seatHTML(id)}return h}
 function renderMap(){
   if(MQ.matches)return renderMob();
   $('map').className='map';
   let h=`<div class="stage">Plataforma</div><div></div><div class="sec" style="grid-column:2/13">Sección A</div><div class="aisle" style="grid-row:2/span 9"><span>Pasillo</span></div><div class="sec" style="grid-column:14/25">Sección B</div><div></div>`;
-  for(const r of [1,2,3,4])h+=`<div class="rn">${r}${r<=2?'<small>Reservado</small>':''}</div>${seatsRow(r,'A')}${seatsRow(r,'B')}<div class="rn">${r}</div>`;
+  for(const r of [1,2,3,4])h+=`<div class="rn" data-r="${r}" title="Seleccionar fila ${r}">${r}${r<=2?'<small>Reservado</small>':''}</div>${seatsRow(r,'A')}${seatsRow(r,'B')}<div class="rn" data-r="${r}" title="Seleccionar fila ${r}">${r}</div>`;
   h+=`<div class="rn" style="font-size:14px">5–8</div><div class="pub" style="grid-column:2/13">Filas 5 a 8 · ubicación libre</div><div class="pub" style="grid-column:14/25">Filas 5 a 8 · ubicación libre</div><div class="rn" style="font-size:14px">5–8</div>`;
   for(const r of [9,10]){
     h+=(r===9?`<div class="door" style="grid-row:span 2"><span>Puerta lateral</span></div>`:'');
@@ -262,7 +288,7 @@ function renderMap(){
 }
 function renderMob(){
   const S=st.sec,A=S==='A',m=$('map');m.className='map m'+(A?'':' b');
-  const lab=t=>`<div class="rn">${t}</div>`,ai=`<div class="aisle" style="grid-column:${A?13:1};grid-row:2/span 8"></div>`;
+  const lab=t=>`<div class="rn"${typeof t==='number'&&t<11?` data-r="${t}"`:''}>${t}</div>`,ai=`<div class="aisle" style="grid-column:${A?13:1};grid-row:2/span 8"></div>`;
   let h=`<div class="stage" style="grid-column:1/-1">Plataforma</div>`;
   const row=r=>{let x='';for(let i=1;i<=11;i++){const id=sid(r,S,i);x+=OFF.has(id)?'<div class="off"></div>':seatHTML(id)}return x};
   let first=true;
@@ -328,15 +354,23 @@ async function write(id,val,{undo=true}={}){
   if(undo)st.undo.push([[id,prev]]);
   await apply(id,val);
 }
-async function apply(id,val){
-  const clean=val&&(val.name||val.group)?{plan:plan(),seat:id,name:(val.name||'').trim(),group:val.group||'',by:st.me||'',at:Date.now()}:null;
-  st.mine[id]=Date.now();
-  if(clean)st.seats[id]=clean;else delete st.seats[id];
-  patchSeat(id);renderRsv();renderEd();renderLog();renderPeople();
-  if(clean?.name&&!st.people.some(p=>p.toLowerCase()===clean.name.toLowerCase()))addPerson(clean.name);
+async function apply(id,val){return applyMany([[id,val]])}
+async function applyMany(list){
+  const ups=[],dels=[],now=Date.now();
+  for(const[id,val]of list){
+    const clean=val&&(val.name||val.group)?{plan:plan(),seat:id,name:(val.name||'').trim(),group:val.group||'',by:st.me||'',at:now}:null;
+    st.mine[id]=now;
+    if(clean){st.seats[id]=clean;ups.push({plan:clean.plan,seat:id,name:clean.name,group:clean.group,updated_by:clean.by,updated_at:new Date(now).toISOString()})}
+    else{delete st.seats[id];dels.push(id)}
+    if(clean?.name&&!st.people.some(p=>p.toLowerCase()===clean.name.toLowerCase()))addPerson(clean.name);
+  }
+  if(list.length>20)renderMap();else list.forEach(([id])=>patchSeat(id));
+  renderRsv();renderEd();renderLog();renderPeople();
   try{
-    if(st.sb){const r=clean?await st.sb.from('seats').upsert({plan:clean.plan,seat:id,name:clean.name,group:clean.group,updated_by:clean.by,updated_at:new Date(clean.at).toISOString()}):await st.sb.from('seats').delete().eq('plan',plan()).eq('seat',id);if(r.error)throw r.error}
-    else LS.set(st.seats);
+    if(st.sb){
+      if(ups.length){const r=await st.sb.from('seats').upsert(ups);if(r.error)throw r.error}
+      if(dels.length){const r=await st.sb.from('seats').delete().eq('plan',plan()).in('seat',dels);if(r.error)throw r.error}
+    }else LS.set(st.seats);
   }catch(e){toast('No se pudo guardar. Revisá la conexión.')}
 }
 async function addPerson(n){
@@ -346,11 +380,11 @@ async function addPerson(n){
 }
 async function undo(){
   const step=st.undo.pop();if(!step){toast('Nada para deshacer');return}
-  for(const[id,prev]of step)await apply(id,prev);toast('Cambio deshecho');
+  await applyMany(step);toast('Cambio deshecho');
 }
 async function swap(a,b){
   if(a===b)return;const va=st.seats[a]?{...st.seats[a]}:null,vb=st.seats[b]?{...st.seats[b]}:null;
-  st.undo.push([[a,va],[b,vb]]);await apply(a,vb);await apply(b,va);
+  st.undo.push([[a,va],[b,vb]]);await applyMany([[a,vb],[b,va]]);
 }
 async function placePerson(name,id){
   const pm=placedOf();const was=pm[name.toLowerCase()];const steps=[[id,st.seats[id]?{...st.seats[id]}:null]];
@@ -377,6 +411,7 @@ function onChange(pl){
   patchSeat(r.seat,true);renderRsv();renderEd();renderLog();renderPeople();
 }
 function load(){
+  if(st.selMode)setSelMode(false);
   st.seats={};st.sel=null;st.undo=[];
   if(st.mode==='live'){renderAll();fetchPlan();joinRoom()}
   else{st.seats=LS.get();renderAll()}
@@ -395,7 +430,10 @@ function setLive(t,on){$('live').className='live'+(on?' on':'');$('live').lastEl
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.svc=b.dataset.s;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));fillCopy();load()};
 $('date').onchange=e=>{st.date=e.target.value;fillCopy();load()};
 $('map').addEventListener('click',e=>{
+  const rn=e.target.closest('.rn[data-r]');
+  if(rn){selectRow(+rn.dataset.r);return}
   const el=e.target.closest('.seat');if(!el)return;const id=el.dataset.id;
+  if(st.selMode){st.multi.has(id)?st.multi.delete(id):st.multi.add(id);patchSeat(id);renderBulk();return}
   if(st.pick){placePerson(st.pick,id);return}
   const prev=st.sel;st.sel=prev===id?null:id;if(prev)patchSeat(prev);patchSeat(id);renderEd();
   if(st.sel&&matchMedia('(min-width:981px)').matches)$('edName').focus();
@@ -406,7 +444,7 @@ document.addEventListener('dragstart',e=>{const s=e.target.closest?.('.seat'),p=
 $('map').addEventListener('dragover',e=>{const s=e.target.closest('.seat');if(s&&drag){e.preventDefault();document.querySelectorAll('.seat.over').forEach(x=>x!==s&&x.classList.remove('over'));s.classList.add('over')}});
 $('map').addEventListener('dragleave',e=>{const s=e.target.closest('.seat');if(s&&!s.contains(e.relatedTarget))s.classList.remove('over')});
 $('map').addEventListener('drop',e=>{const s=e.target.closest('.seat');if(!s||!drag)return;e.preventDefault();s.classList.remove('over');const id=s.dataset.id;if(drag.person)placePerson(drag.person,id);else if(drag.seat)swap(drag.seat,id);drag=null});
-$('people').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;st.pick=st.pick===c.dataset.p?null:c.dataset.p;renderPeople();$('hint').textContent=st.pick?`Ubicando a ${st.pick}: tocá un asiento. Tocá el nombre otra vez (o Esc) para terminar.`:'Tocá un asiento para escribir un nombre, o arrastrá una persona de la lista hasta el asiento. Arrastrá un asiento sobre otro para intercambiarlos.'};
+$('people').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;st.pick=st.pick===c.dataset.p?null:c.dataset.p;renderPeople();$('hint').textContent=st.pick?`Ubicando a ${st.pick}: tocá un asiento. Tocá el nombre otra vez (o Esc) para terminar.`:'Tocá un asiento para escribir un nombre, o arrastrá una persona de la lista hasta el asiento. Para apartar una fila entera para un grupo, tocá el número de fila.'};
 const saveEd=()=>{if(!st.sel)return;const v=st.seats[st.sel]||{};const n=$('edName').value.trim(),g=$('edGroup').value;if(n===(v.name||'')&&g===(v.group||''))return;write(st.sel,{name:n,group:g})};
 $('edSave').onclick=()=>{saveEd();toast('Guardado')};
 $('edName').addEventListener('keydown',e=>{if(e.key==='Enter'){saveEd();toast('Guardado')}});
@@ -429,9 +467,45 @@ $('find').oninput=()=>{if(MQ.matches){const q=$('find').value.trim().toLowerCase
 const setZ=z=>{if(MQ.matches){$('map').style.setProperty('--z',1);return}st.z=Math.max(.5,Math.min(1.3,z));$('map').style.setProperty('--z',st.z);try{localStorage.setItem('seat:z',st.z)}catch(e){}};
 $('zin').onclick=()=>setZ(st.z+.1);$('zout').onclick=()=>setZ(st.z-.1);
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){st.pick=null;const p=st.sel;st.sel=null;if(p)patchSeat(p);renderEd();renderPeople()}
+  if(e.key==='Escape'){if(st.selMode)setSelMode(false);st.pick=null;const p=st.sel;st.sel=null;if(p)patchSeat(p);renderEd();renderPeople()}
   if((e.ctrlKey||e.metaKey)&&e.key==='z'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();undo()}
 });
+
+// multi-select
+function rowSeats(r){return ALL.filter(id=>parseInt(id)===r&&(!MQ.matches||id.includes(st.sec)))}
+function setSelMode(on){
+  st.selMode=on;if(!on)st.multi.clear();
+  if(on&&st.sel){const p=st.sel;st.sel=null;patchSeat(p);renderEd()}
+  st.pick=null;
+  document.body.classList.toggle('selmode',on);$('selBtn').setAttribute('aria-pressed',on);$('bulk').classList.toggle('on',on);
+  document.querySelectorAll('#map .seat').forEach(el=>el.classList.toggle('msel',st.multi.has(el.dataset.id)));
+  renderBulk();
+}
+function selectRow(r){
+  if(!st.selMode)setSelMode(true);
+  const ids=rowSeats(r);const all=ids.every(id=>st.multi.has(id));
+  ids.forEach(id=>all?st.multi.delete(id):st.multi.add(id));
+  ids.forEach(id=>patchSeat(id));renderBulk();
+}
+function renderBulk(){
+  const n=st.multi.size;
+  $('bulkN').textContent=n?`${n} asiento${n>1?'s':''} seleccionado${n>1?'s':''}. Elegí el grupo:`:'Tocá asientos o un número de fila para seleccionarlos';
+  $('bulkGs').innerHTML=Object.entries(G).filter(([k])=>k).map(([k,g])=>`<button data-g="${k}" style="background:${g.c};color:${g.t}"${n?'':' disabled'}>${g.l}</button>`).join('');
+  $('bulkClear').disabled=!n;$('bulkNone').disabled=!n;
+}
+async function bulkApply(g){
+  const ids=[...st.multi];if(!ids.length)return;
+  st.undo.push(ids.map(id=>[id,st.seats[id]?{...st.seats[id]}:null]));
+  const list=ids.map(id=>[id,g===null?null:{name:g==='inhab'?'':(st.seats[id]||{}).name||'',group:g}]);
+  setSelMode(false);
+  await applyMany(list);
+  toast(g===null?`${ids.length} asientos vaciados`:`${ids.length} asientos → ${G[g].l}`);
+}
+$('selBtn').onclick=()=>setSelMode(!st.selMode);
+$('bulkDone').onclick=()=>setSelMode(false);
+$('bulkNone').onclick=()=>{st.multi.clear();document.querySelectorAll('#map .seat.msel').forEach(el=>el.classList.remove('msel'));renderBulk()};
+$('bulkClear').onclick=()=>bulkApply(null);
+$('bulkGs').onclick=e=>{const b=e.target.closest('button[data-g]');if(b)bulkApply(b.dataset.g)};
 
 // copy plan
 function fillCopy(){
@@ -453,7 +527,7 @@ $('confirmOk').onclick=async()=>{
   $('confirm').style.display='none';const rows=pending;pending=null;if(!rows)return;
   const step=[];for(const id of ALL){const a=st.seats[id]||null,b=rows[id]||null;if(JSON.stringify(a&&{n:a.name,g:a.group})!==JSON.stringify(b&&{n:b.name,g:b.group}))step.push([id,a&&{...a},b])}
   st.undo.push(step.map(([id,a])=>[id,a]));
-  for(const[id,,b]of step)await apply(id,b&&{name:b.name,group:b.group});
+  await applyMany(step.map(([id,,b])=>[id,b&&{name:b.name,group:b.group}]));
   renderMap();toast('Plan copiado');
 };
 
