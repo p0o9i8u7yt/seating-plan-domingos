@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SEATING PLAN DOMINGOS</title>
+<title>Seating Plan Domingos</title>
 <link rel="icon" href="logo.png">
 <meta name="claude:search" content="Plan de asientos interactivo para las reuniones de domingo de una iglesia en un teatro. El equipo de seating toca o arrastra nombres a cada butaca, marca grupos como YOUTH, Banda o Eventos y ve en vivo los cambios que hacen otras personas. Se ve como un mapa de teatro con la plataforma arriba, dos secciones y un pasillo rojo al centro, parecido a una planilla compartida de asientos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -193,7 +193,7 @@ body.selmode main{padding-bottom:170px}
 <header>
   <div class="top">
     <div>
-      <h1 class="brand"><img src="logo.png" alt="Hillsong" width="48" height="48">SEATING PLAN DOMINGOS</h1>
+      <h1 class="brand"><img src="logo.png" alt="Hillsong" width="48" height="48">Seating Plan Domingos</h1>
       <div class="sub">Hillsong Buenos Aires · equipo de seating</div>
     </div>
     <div class="ctrls">
@@ -687,7 +687,7 @@ async function exportPDF(){
   SVCS.filter(([k])=>k===st.svc).forEach(([k,l],pi)=>{
     if(pi)doc.addPage();
     const seats=st.day[st.date+'_'+k]||{};
-    doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(17);doc.text(`SEATING PLAN DOMINGOS · ${dateLabel()} · ${l}`,M,14);
+    doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(17);doc.text(`Seating Plan Domingos · ${dateLabel()} · ${l}`,M,14);
     doc.setFillColor(11,11,11);doc.roundedRect(M+LW,19,W,8,2,2,'F');doc.setTextColor(255);doc.setFontSize(10);doc.text('PLATAFORMA',M+LW+W/2,24.5,{align:'center'});
     doc.setTextColor(17);doc.setFontSize(9);doc.text('SECCIÓN A',M+LW+cw*5.5,35,{align:'center'});doc.text('SECCIÓN B',M+LW+cw*17.5,35,{align:'center'});
     const X=x=>M+LW+x*cw;
@@ -725,7 +725,7 @@ function sheetHTML(){
   const td=(txt,st2,attr='')=>`<td ${attr} style="border:1px solid #bfbfbf;${st2}">${esc(txt)}</td>`;
   const blk='background:#1a1a1a;color:#aaaaaa;text-align:center;';
   let h=`<table style="border-collapse:collapse;font-family:Arial;font-size:10pt">`;
-  h+=`<tr><td colspan="25" style="font-weight:bold;font-size:14pt;text-align:center">SEATING PLAN DOMINGOS · ${esc(dateLabel().toUpperCase())} · ${l}</td></tr>`;
+  h+=`<tr><td colspan="25" style="font-weight:bold;font-size:14pt;text-align:center">Seating Plan Domingos · ${esc(dateLabel())} · ${l}</td></tr>`;
   h+=`<tr><td></td><td colspan="23" style="background:#000000;color:#ffffff;font-weight:bold;text-align:center">PLATAFORMA</td><td></td></tr>`;
   h+=`<tr><td style="font-weight:bold;text-align:center">FILA</td><td colspan="11" style="font-weight:bold;text-align:center">SECCIÓN A</td><td rowspan="9" style="background:#9b0000;color:#ffffff;font-weight:bold;text-align:center;vertical-align:middle">PASILLO</td><td colspan="11" style="font-weight:bold;text-align:center">SECCIÓN B</td><td style="font-weight:bold;text-align:center">FILA</td></tr>`;
   const seatRow=r=>{let x=`<td style="font-weight:bold;text-align:center">${r}</td>`;
