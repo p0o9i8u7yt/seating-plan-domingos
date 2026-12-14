@@ -149,7 +149,8 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
   .ed .row .btn{flex:1}
   .people{max-height:none}
   .chip{min-height:44px}
-  #copy{flex:1 1 100%}
+  #copy,#dl,#selBtn,#undo{flex:1 1 calc(50% - 4px)!important}
+  #confirmIn{flex:1 1 100%}
   body .bulk .gs,body .rowbox .gs:not(#seatGs){flex-wrap:nowrap;overflow-x:auto;padding:3px 3px 6px}
   body .rowbox .gs button{flex:none}
   #seatGs button{min-height:40px;padding:0 11px;font-size:13px}
@@ -202,13 +203,14 @@ body.selmode main{padding-bottom:170px}
 </header>
 <main>
   <section class="stagearea">
-    <div class="confirm" id="confirm"><span id="confirmTxt"></span><button class="btn pri" id="confirmOk">Copiar</button><button class="btn" id="confirmNo">Cancelar</button></div>
+    <div class="confirm" id="confirm"><span id="confirmTxt"></span><input type="text" id="confirmIn" hidden maxlength="60"><button class="btn pri" id="confirmOk">Aceptar</button><button class="btn" id="confirmNo">Cancelar</button></div>
     <div class="bar">
       <div class="grp">
         <input type="search" id="find" placeholder="Buscar persona en el mapa" aria-label="Buscar persona">
       </div>
       <div class="grp">
-        <select id="copy" aria-label="Copiar plan"><option value="">Copiar plan de…</option></select>
+        <select id="copy" aria-label="Cargar plan o preset"><option value="">Presets y copiar…</option></select>
+        <select id="dl" aria-label="Descargar"><option value="">Descargar…</option><option value="pdf">PDF (las 4 reuniones)</option><option value="xlsx">Excel (las 4 reuniones)</option></select>
         <button class="btn" id="selBtn" aria-pressed="false">Seleccionar</button>
         <button class="btn" id="undo" title="Deshacer (Ctrl+Z)">Deshacer</button>
         <button class="btn sq" id="zout" aria-label="Alejar">−</button>
@@ -593,28 +595,168 @@ $('bulkNone').onclick=()=>{st.multi.clear();document.querySelectorAll('#map .sea
 $('bulkClear').onclick=()=>bulkApply(null);
 $('bulkGs').onclick=e=>{const b=e.target.closest('button[data-g]');if(b)bulkApply(b.dataset.g)};
 
-// copy plan
+// presets + copy plan
+st.presets={};
+function ask(text,ok,input){
+  return new Promise(res=>{
+    $('confirmTxt').textContent=text;$('confirmOk').textContent=ok;
+    const i=$('confirmIn');i.hidden=input==null;if(input!=null){i.value=input.value||'';i.placeholder=input.ph||''}
+    $('confirm').style.display='flex';$('confirm').scrollIntoView({block:'nearest',behavior:'smooth'});if(input!=null)setTimeout(()=>i.focus(),50);
+    const done=v=>{$('confirm').style.display='none';$('confirmOk').onclick=$('confirmNo').onclick=i.onkeydown=null;res(v)};
+    $('confirmOk').onclick=()=>done(input!=null?i.value.trim():true);
+    $('confirmNo').onclick=()=>done(null);
+    i.onkeydown=e=>{if(e.key==='Enter')done(i.value.trim())};
+  });
+}
 function fillCopy(){
   const d=new Date(st.date+'T12:00:00');d.setDate(d.getDate()-7);const prev=ymd(d);
   const opts=SVCS.filter(([k])=>k!==st.svc).map(([k,l])=>[`${st.date}_${k}`,`Reunión ${l} de este domingo`]).concat([[`${prev}_${st.svc}`,'Esta reunión, domingo anterior']]);
-  $('copy').innerHTML='<option value="">Copiar plan de…</option>'+opts.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
+  const names=Object.keys(st.presets).sort((a,b)=>a.localeCompare(b,'es'));
+  $('copy').innerHTML='<option value="">Presets y copiar…</option>'
+    +(names.length?`<optgroup label="Aplicar preset">${names.map(n=>`<option value="p:${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>`:'')
+    +`<optgroup label="Copiar de">${opts.map(([v,l])=>`<option value="c:${v}">${l}</option>`).join('')}</optgroup>`
+    +`<optgroup label="Presets"><option value="save">Guardar este plan como preset…</option>${names.map(n=>`<option value="d:${esc(n)}">Borrar preset: ${esc(n)}</option>`).join('')}</optgroup>`;
 }
-let pending=null;
+async function loadPresets(){
+  if(st.sb){const {data}=await st.sb.from('presets').select('name,seats');if(data){st.presets={};for(const r of data)st.presets[r.name]=r.seats||{}}}
+  else{try{st.presets=JSON.parse(localStorage.getItem('seat:presets')||'{}')}catch(e){}}
+  fillCopy();
+}
+async function replaceWith(rows,msg){
+  const step=[];for(const id of ALL){const a=st.seats[id]||null,b=rows[id]&&(rows[id].name||rows[id].group)?rows[id]:null;if(JSON.stringify(a&&{n:a.name,g:a.group})!==JSON.stringify(b&&{n:b.name||'',g:b.group||''}))step.push([id,a&&{...a},b])}
+  st.undo.push(step.map(([id,a])=>[id,a]));
+  await applyMany(step.map(([id,,b])=>[id,b&&{name:b.name||'',group:b.group||''}]));
+  renderMap();toast(msg);
+}
+const svcLabel=()=>SVCS.find(([k])=>k===st.svc)[1];
 $('copy').onchange=async e=>{
-  const src=e.target.value;e.target.value='';if(!src)return;
-  let rows={};
+  const v=e.target.value;e.target.value='';if(!v)return;
+  if(v==='save'){
+    const cur=Object.fromEntries(Object.entries(st.seats).filter(([,x])=>x.name||x.group).map(([id,x])=>[id,{name:x.name,group:x.group}]));
+    if(!Object.keys(cur).length){toast('Este plan está vacío');return}
+    const name=await ask(`Guardar la reunión de las ${svcLabel()} (${Object.keys(cur).length} asientos, con nombres y tags) como preset. Nombre:`,'Guardar',{ph:'Ej: Con Chris y Lucy'});
+    if(!name)return;
+    if(st.presets[name]&&!(await ask(`Ya existe "${name}". ¿Reemplazarlo?`,'Reemplazar')))return;
+    st.presets[name]=cur;fillCopy();
+    try{if(st.sb){const r=await st.sb.from('presets').upsert({name,seats:cur,updated_by:st.me||'',updated_at:new Date().toISOString()});if(r.error)throw r.error}else localStorage.setItem('seat:presets',JSON.stringify(st.presets))}catch(err){toast('No se pudo guardar el preset');return}
+    toast(`Preset "${name}" guardado`);return;
+  }
+  if(v.startsWith('d:')){
+    const name=v.slice(2);if(!(await ask(`¿Borrar el preset "${name}"? Los planes ya armados no cambian.`,'Borrar')))return;
+    delete st.presets[name];fillCopy();
+    try{if(st.sb)await st.sb.from('presets').delete().eq('name',name);else localStorage.setItem('seat:presets',JSON.stringify(st.presets))}catch(err){}
+    toast('Preset borrado');return;
+  }
+  if(v.startsWith('p:')){
+    const name=v.slice(2),rows=st.presets[name];if(!rows)return;
+    if(!(await ask(`Aplicar el preset "${name}" a las ${svcLabel()}. Reemplaza lo que hay ahora en esta reunión (se puede deshacer).`,'Aplicar')))return;
+    await replaceWith(rows,`Preset "${name}" aplicado`);return;
+  }
+  const src=v.slice(2);let rows={};
   if(st.sb){const {data,error}=await st.sb.from('seats').select('*').eq('plan',src);if(error){toast('No se pudo leer ese plan');return}for(const r of data)rows[r.seat]=fromRow(r)}
   else{try{rows=JSON.parse(localStorage.getItem('seat:'+src)||'{}')}catch(err){}}
   const n=Object.keys(rows).length;if(!n){toast('Ese plan está vacío');return}
-  pending=rows;$('confirmTxt').textContent=`Se van a copiar ${n} asientos y se reemplaza lo que hay ahora en esta reunión.`;$('confirm').style.display='flex';
+  if(!(await ask(`Se van a copiar ${n} asientos y se reemplaza lo que hay ahora en esta reunión.`,'Copiar')))return;
+  await replaceWith(rows,'Plan copiado');
 };
-$('confirmNo').onclick=()=>{pending=null;$('confirm').style.display='none'};
-$('confirmOk').onclick=async()=>{
-  $('confirm').style.display='none';const rows=pending;pending=null;if(!rows)return;
-  const step=[];for(const id of ALL){const a=st.seats[id]||null,b=rows[id]||null;if(JSON.stringify(a&&{n:a.name,g:a.group})!==JSON.stringify(b&&{n:b.name,g:b.group}))step.push([id,a&&{...a},b])}
-  st.undo.push(step.map(([id,a])=>[id,a]));
-  await applyMany(step.map(([id,,b])=>[id,b&&{name:b.name,group:b.group}]));
-  renderMap();toast('Plan copiado');
+
+// exports
+const loadJS=src=>new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`))return res();const x=document.createElement('script');x.src=src;x.onload=res;x.onerror=rej;document.head.appendChild(x)});
+const dateLabel=()=>{const d=new Date(st.date+'T12:00:00');return fmt.format(d).replace(/^./,c=>c.toUpperCase())};
+const cellLabel=v=>v?(v.name||(v.group?G[v.group].l:'')):'';
+// layout: x 0-10 A, 11 aisle, 12-22 B; y rows
+const LY={1:0,2:1,3:2,4:3,9:5,10:6};
+function layoutCells(){
+  const out=[];
+  for(const r of [1,2,3,4])for(const S of 'AB')for(let i=1;i<=11;i++){const id=sid(r,S,i);out.push({id,r,S,i,x:S==='A'?i-1:11+i,y:LY[r],off:OFF.has(id)})}
+  for(const r of [9,10]){for(const i of [1,2,3])out.push({id:sid(r,'A',i),r,S:'A',i,x:i-1,y:LY[r]});for(const i of [9,10,11])out.push({id:sid(r,'B',i),r,S:'B',i,x:11+i,y:LY[r]})}
+  return out;
+}
+const rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+async function exportPDF(){
+  await loadJS('vendor/jspdf.umd.min.js');
+  const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+  const M=10,LW=8,W=297-2*M-2*LW,cw=W/23,gap=0.8;
+  const RH=[26,26,26,26,7,19,19,7],ys=[];let acc=40;for(const h of RH){ys.push(acc);acc+=h+1}
+  SVCS.forEach(([k,l],pi)=>{
+    if(pi)doc.addPage();
+    const seats=st.day[st.date+'_'+k]||{};
+    doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(17);doc.text(`Plan de asientos · ${dateLabel()} · ${l}`,M,14);
+    doc.setFillColor(11,11,11);doc.roundedRect(M+LW,19,W,8,2,2,'F');doc.setTextColor(255);doc.setFontSize(10);doc.text('PLATAFORMA',M+LW+W/2,24.5,{align:'center'});
+    doc.setTextColor(17);doc.setFontSize(9);doc.text('SECCIÓN A',M+LW+cw*5.5,35,{align:'center'});doc.text('SECCIÓN B',M+LW+cw*17.5,35,{align:'center'});
+    const X=x=>M+LW+x*cw;
+    // aisle
+    doc.setFillColor(195,18,28);doc.rect(X(11)+gap/2,ys[0],cw-gap,acc-ys[0]-1,'F');
+    doc.setTextColor(255);doc.setFontSize(8);doc.text('PASILLO',X(11)+cw/2+1.2,ys[0]+60,{angle:90});
+    // public bands
+    doc.setFillColor(42,42,42);doc.setTextColor(170);doc.setFontSize(7);
+    const band=(x0,x1,y,txt)=>{doc.setFillColor(42,42,42);doc.setTextColor(170);doc.rect(X(x0)+gap/2,ys[y],(x1-x0)*cw-gap,RH[y],'F');doc.text(txt,(X(x0)+X(x1))/2,ys[y]+RH[y]/2+1,{align:'center'})};
+    band(0,11,4,'Filas 5 a 8 · ubicación libre');band(12,23,4,'Filas 5 a 8 · ubicación libre');
+    for(const y of [5,6]){band(3,11,y,'ubicación libre');band(12,20,y,'ubicación libre')}
+    band(0,11,7,'Fila 11 · ubicación libre');band(12,23,7,'Fila 11 · ubicación libre');
+    // row labels
+    doc.setTextColor(17);doc.setFontSize(10);
+    for(const[r,y]of Object.entries(LY)){doc.text(String(r),M+LW/2,ys[y]+RH[y]/2+1.5,{align:'center'});doc.text(String(r),M+LW+W+LW/2,ys[y]+RH[y]/2+1.5,{align:'center'})}
+    // seats
+    for(const c of layoutCells()){
+      const x=X(c.x)+gap/2,y=ys[c.y],w=cw-gap,h=RH[c.y];
+      if(c.off){doc.setFillColor(26,26,26);doc.rect(x,y,w,h,'F');continue}
+      const v=seats[c.id],g=v&&G[v.group||''];
+      if(g&&g.c){doc.setFillColor(...rgb(g.c));doc.setDrawColor(...rgb(g.c))}else{doc.setFillColor(...(c.r<=2?[255,241,241]:[255,255,255]));doc.setDrawColor(...(c.r<=2?[195,18,28]:[190,190,190]))}
+      doc.setLineWidth(.2);doc.roundedRect(x,y,w,h,1,1,'FD');
+      doc.setTextColor(...(g&&g.t?rgb(g.t):[17,17,17]));
+      let t=cellLabel(v);doc.setFont('helvetica',v&&v.name?'bold':'normal');doc.setFontSize(7.5);
+      while(t&&doc.getTextWidth(t)>h-5)t=t.slice(0,-1);
+      if(t&&t!==cellLabel(v))t=t.slice(0,-1)+'…';
+      if(t)doc.text(t,x+w/2+1.3,y+h-1.5,{angle:90});
+      doc.setFont('helvetica','normal');doc.setFontSize(5.5);doc.setTextColor(120);doc.text(String(c.i),x+w/2,y+3,{align:'center'});
+    }
+  });
+  doc.save(`seating-${st.date}.pdf`);
+}
+async function exportXLSX(){
+  await loadJS('vendor/exceljs.min.js');
+  const wb=new ExcelJS.Workbook();wb.creator='Plan de asientos';
+  const ARGB=h=>'FF'+h.slice(1).toUpperCase();
+  const thin={style:'thin',color:{argb:'FFBFBFBF'}};const B={top:thin,left:thin,bottom:thin,right:thin};
+  const black={type:'pattern',pattern:'solid',fgColor:{argb:'FF1A1A1A'}};
+  const RW={1:4,2:5,3:6,4:7,9:9,10:10};
+  for(const[k,l]of SVCS){
+    const ws=wb.addWorksheet(l.replace(':','.'),{pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:1,paperSize:9}});
+    const seats=st.day[st.date+'_'+k]||{};
+    ws.columns=Array.from({length:25},(_,i)=>({width:i===0||i===24?6:i===12?5:5.2}));
+    const C=x=>x+2; // seat x -> column (A=1 is label)
+    ws.mergeCells(1,1,1,25);Object.assign(ws.getCell(1,1),{value:`PLAN DE ASIENTOS · ${dateLabel().toUpperCase()} · ${l}`});ws.getCell(1,1).font={bold:true,size:14};ws.getCell(1,1).alignment={horizontal:'center'};
+    ws.mergeCells(2,2,2,24);const pc=ws.getCell(2,2);pc.value='PLATAFORMA';pc.fill=black;pc.font={bold:true,color:{argb:'FFFFFFFF'},size:12};pc.alignment={horizontal:'center'};
+    ws.mergeCells(3,2,3,12);ws.getCell(3,2).value='SECCIÓN A';ws.mergeCells(3,14,3,24);ws.getCell(3,14).value='SECCIÓN B';
+    for(const c of [2,14]){ws.getCell(3,c).font={bold:true};ws.getCell(3,c).alignment={horizontal:'center'}}
+    ws.getCell(3,1).value='FILA';ws.getCell(3,25).value='FILA';
+    ws.mergeCells(3,13,11,13);const ai=ws.getCell(3,13);ai.value='PASILLO';ai.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF9B0000'}};ai.font={bold:true,color:{argb:'FFFFFFFF'}};ai.alignment={textRotation:90,vertical:'middle',horizontal:'center'};
+    for(const[r,row]of Object.entries(RW)){ws.getRow(row).height=r<=4?100:70;for(const col of [1,25]){const x=ws.getCell(row,col);x.value=+r;x.font={bold:true};x.alignment={vertical:'middle',horizontal:'center'}}}
+    ws.getRow(8).height=18;ws.getRow(11).height=18;
+    const band=(row,c0,c1,txt)=>{ws.mergeCells(row,c0,row,c1);const x=ws.getCell(row,c0);x.value=txt;x.fill=black;x.font={color:{argb:'FFAAAAAA'},size:9};x.alignment={horizontal:'center',vertical:'middle'}};
+    band(8,2,12,'Filas 5 a 8 · ubicación libre');band(8,14,24,'Filas 5 a 8 · ubicación libre');
+    for(const row of [9,10]){band(row,5,12,'ubicación libre');band(row,14,21,'ubicación libre')}
+    band(11,2,12,'Fila 11 · ubicación libre');band(11,14,24,'Fila 11 · ubicación libre');
+    for(const[row,lab]of [[8,'5-8'],[11,'11']])for(const col of [1,25]){ws.getCell(row,col).value=lab;ws.getCell(row,col).alignment={horizontal:'center'}}
+    for(const c of layoutCells()){
+      const x=ws.getCell(RW[c.r],C(c.x));
+      if(c.off){x.fill=black;continue}
+      const v=seats[c.id],g=v&&G[v.group||''];
+      x.value=cellLabel(v)||null;x.border=B;
+      x.alignment={textRotation:90,vertical:'bottom',horizontal:'center',wrapText:true};
+      x.font={size:9,bold:!!(v&&v.name),color:{argb:g&&g.t?ARGB(g.t):'FF111111'}};
+      if(g&&g.c)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:ARGB(g.c)}};
+      else if(c.r<=2)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF1F1'}};
+    }
+  }
+  const buf=await wb.xlsx.writeBuffer();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=`seating-${st.date}.xlsx`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+}
+$('dl').onchange=async e=>{
+  const v=e.target.value;e.target.value='';if(!v)return;
+  toast('Preparando descarga…');
+  try{if(st.mode==='live')await fetchPlan();v==='pdf'?await exportPDF():await exportXLSX();toast('Descarga lista')}catch(err){console.error(err);toast('No se pudo generar el archivo')}
 };
 
 // boot
@@ -622,7 +764,7 @@ $('confirmOk').onclick=async()=>{
 if(z)st.z=z;else{const w=document.querySelector('.mapwrap').clientWidth-28;st.z=Math.max(.6,Math.min(1,w/1290))}}
 setZ(st.z);fillCopy();
 st.people=LS.ppl();renderAll();
-const fallback=()=>{st.mode='local';setLive('Solo en este navegador',false);load()};
+const fallback=()=>{st.mode='local';setLive('Solo en este navegador',false);loadPresets();load()};
 try{st.me=localStorage.getItem('seat:me')||''}catch(e){}
 $('me').value=st.me;
 $('me').addEventListener('change',()=>{st.me=$('me').value.trim();try{localStorage.setItem('seat:me',st.me)}catch(e){}if(st.room)st.room.track({name:st.me}).catch(()=>{})});
@@ -634,6 +776,8 @@ else{
   st.sb.channel('db').on('postgres_changes',{event:'*',schema:'public',table:'seats'},onChange)
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'people'},pl=>{const n=pl.new?.name;if(n&&!st.people.includes(n)){st.people.push(n);renderPeople()}})
     .subscribe(s=>{const was=st.ok;st.ok=s==='SUBSCRIBED';liveLabel();if(st.ok&&was===false)fetchPlan()});
+  loadPresets();
+  st.sb.channel('presets').on('postgres_changes',{event:'*',schema:'public',table:'presets'},()=>loadPresets()).subscribe();
   st.sb.from('people').select('name').then(({data})=>{if(data){st.people=data.map(r=>r.name);renderPeople()}});
   load();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)fetchPlan()});
