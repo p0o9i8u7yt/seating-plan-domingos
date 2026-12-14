@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEATING PLAN DOMINGOS</title>
+<link rel="icon" href="logo.png">
 <meta name="claude:search" content="Plan de asientos interactivo para las reuniones de domingo de una iglesia en un teatro. El equipo de seating toca o arrastra nombres a cada butaca, marca grupos como YOUTH, Banda o Eventos y ve en vivo los cambios que hacen otras personas. Se ve como un mapa de teatro con la plataforma arriba, dos secciones y un pasillo rojo al centro, parecido a una planilla compartida de asientos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -16,6 +17,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 button,input,select{font:inherit;color:inherit}
 h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;margin:0;line-height:1.05}
 h1{font-size:clamp(26px,3.4vw,40px);font-weight:700}
+.brand{display:flex;align-items:center;gap:12px}.brand img{width:clamp(44px,5vw,56px);height:auto;flex:none}
 h2{font-size:17px;font-weight:600;margin-bottom:10px}
 header{background:var(--stage);color:#fff;padding:18px max(3vw,16px) 0}
 .top{display:flex;flex-wrap:wrap;align-items:end;gap:12px 24px;justify-content:space-between}
@@ -191,7 +193,7 @@ body.selmode main{padding-bottom:170px}
 <header>
   <div class="top">
     <div>
-      <h1>SEATING PLAN DOMINGOS</h1>
+      <h1 class="brand"><img src="logo.png" alt="Hillsong" width="48" height="48">SEATING PLAN DOMINGOS</h1>
       <div class="sub">Hillsong Buenos Aires · equipo de seating</div>
     </div>
     <div class="ctrls">
