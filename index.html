@@ -57,6 +57,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0;min-height:cal
 .seat.sel{outline:3px solid var(--red);outline-offset:2px}
 .seat.hit{box-shadow:0 0 0 4px #ffd400}
 .seat.over{transform:scale(1.06);border-color:var(--red)}
+.seat.multi::before{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 1.5px #fff}
 .seat.flash{animation:fl 1.2s}
 @keyframes fl{0%{box-shadow:0 0 0 6px #ff2d38aa}100%{box-shadow:0 0 0 0 #ff2d3800}}
 .off{height:124px;border-radius:7px;background:var(--off)}
@@ -103,6 +104,25 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
 .map.m .aisle{border-radius:4px}
 .map.m .door,.map.m .door2{border-radius:5px}
 @media(max-width:700px){
+  .map.r{display:grid;grid-template-columns:18px 12px repeat(4,minmax(0,1.2fr)) 5px repeat(2,minmax(0,1.1fr)) 5px;grid-template-rows:30px repeat(11,42px) 24px repeat(11,42px);gap:3px;width:100%;zoom:1}
+  .map.r .stage{font-size:11px;display:flex;align-items:center;justify-content:center;padding:0;border-radius:8px 0 0 8px;font-size:13px}
+  .map.r .stage span,.map.r .sl span,.map.r .pub span{writing-mode:vertical-rl;transform:rotate(180deg)}
+  .map.r .sl{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--mute);border-right:2px solid var(--ink)}
+  .map.r .rn{font-size:15px;border-radius:6px}
+  .map.r .rn[data-r]{background:var(--line)}
+  .map.r .aisle{border-radius:4px}
+  .map.r .aisle span{writing-mode:horizontal-tb;transform:none;font-size:11px}
+  .map.r .seat{height:auto;min-height:0;padding:0 3px;border-radius:6px;justify-content:center}
+  .map.r .seat:hover{transform:none}
+  .map.r .seat span{writing-mode:horizontal-tb;transform:none;font-size:12px;line-height:1.1;font-weight:600;max-width:100%;white-space:normal;text-align:center;overflow-wrap:normal;word-break:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .map.r .seat b{display:none}
+  .map.r .seat.msel::after{top:auto;bottom:1px;left:auto;right:3px;font-size:11px}
+  .map.r .off{height:auto;border-radius:6px}
+  .map.r .pub{min-height:0;border-radius:6px;font-size:12px}
+  #secsw{display:none!important}
+  .map.r~*{}
+  .mapwrap:has(.map.r){padding:6px}
+  .stagearea{padding-inline:8px}
   header{padding-top:12px}
   .sub{display:none}
   .top{align-items:center}
@@ -148,6 +168,11 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
 .bulk .gs button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #0002;font-weight:600;cursor:pointer}
 .bulk .gs button:disabled{opacity:.4;cursor:default}
 body.selmode main{padding-bottom:170px}
+.svcs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.svc{min-height:44px;border-radius:8px;border:1.5px solid var(--line);background:var(--seat);font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.svc em{font-style:normal;font-size:11px;font-weight:500;color:var(--mute)}
+.svc[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.svc:disabled{opacity:.55;cursor:default}
 @media(prefers-reduced-motion:reduce){.seat,.seat.flash{transition:none;animation:none}}
 </style>
 <script>window.SEATING_CONFIG={url:"https://xpsbhdhudfxonhvddtrt.supabase.co",key:"sb_publishable_zP-BkYFwndPQxBJYs0FlCA_-9ZP6-SB"};</script>
@@ -199,6 +224,7 @@ body.selmode main{padding-bottom:170px}
       <div class="ed" id="ed" hidden>
         <label>Nombre<input type="text" id="edName" list="plist" autocomplete="off" placeholder="Nombre y apellido"></label>
         <div class="sug" id="sug"></div>
+        <div><div style="font-size:14px;font-weight:600;margin-bottom:4px">Se queda también en</div><div class="svcs" id="edSvcs"></div></div>
         <label>Grupo<select id="edGroup"></select></label>
         <div class="row"><button class="btn pri" id="edSave">Guardar</button><button class="btn" id="edClear">Vaciar asiento</button></div>
         <div class="mute" id="edBy"></div>
@@ -250,7 +276,8 @@ const next=new Date(today);next.setDate(today.getDate()+((7-today.getDay())%7));
 const fmt=new Intl.DateTimeFormat('es-AR',{weekday:'long',day:'numeric',month:'long'});
 const dates=[];for(let k=-3;k<=8;k++){const d=new Date(next);d.setDate(next.getDate()+7*k);dates.push(d)}
 $('date').innerHTML=dates.map(d=>`<option value="${ymd(d)}">${fmt.format(d).replace(/^./,c=>c.toUpperCase())}</option>`).join('');
-st.multi=new Set();st.selMode=false;
+st.multi=new Set();st.selMode=false;st.day={};delete st.seats;
+Object.defineProperty(st,'seats',{get(){const p=plan();return st.day[p]||(st.day[p]={})},set(v){st.day[plan()]=v}});
 st.date=ymd(next);$('date').value=st.date;
 const plan=()=>`${st.date}_${st.svc}`;
 
@@ -259,15 +286,16 @@ $('edGroup').innerHTML=Object.entries(G).map(([k,g])=>`<option value="${k}">${g.
 $('legend').innerHTML=Object.entries(G).filter(([k])=>k).map(([k,g])=>`<span style="background:${g.c};color:${g.t}">${g.l}</span>`).join('');
 
 // local fallback store
-const LS={get(){try{return JSON.parse(localStorage.getItem('seat:'+plan())||'{}')}catch(e){return{}}},set(v){try{localStorage.setItem('seat:'+plan(),JSON.stringify(v))}catch(e){}},
+const LS={get(){try{return JSON.parse(localStorage.getItem('seat:'+plan())||'{}')}catch(e){return{}}},set(v,p){try{localStorage.setItem('seat:'+(p||plan()),JSON.stringify(v))}catch(e){}},
  ppl(){try{return JSON.parse(localStorage.getItem('seat:people')||'[]')}catch(e){return[]}},setPpl(v){try{localStorage.setItem('seat:people',JSON.stringify(v))}catch(e){}}};
 
-function seatHTML(id){
+function seatHTML(id,pos=''){
   const v=st.seats[id]||{};const g=G[v.group||'']||G[''];
   const filled=!!(v.name||v.group);const rsv=parseInt(id)<=2;
-  const label=MQ.matches?(v.name?v.name.split(' ')[0]:(v.group?(SH[v.group]||g.l):'')):(v.name||(v.group?g.l:'Libre'));
-  const style=g.c?`background:${g.c};color:${g.t};border-color:${g.c}`:'';
-  return `<button class="seat${filled?'':' empty'}${rsv?' rsv':''}${st.sel===id?' sel':''}${st.multi&&st.multi.has(id)?' msel':''}" data-id="${id}" draggable="true" style="${style}" title="${esc(seatName(id)+': '+label)}"><span>${esc(label)}</span><b>${parseInt(id.slice(-2))}</b></button>`;
+  const label=MQ.matches?(v.name?v.name:(v.group?(SH[v.group]||g.l):'')):(v.name||(v.group?g.l:'Libre'));
+  const style=g.c?`background:${g.c};color:${g.t};border-color:${g.c};`:'';
+  const multi=v.name&&linkedSvcs(id,v.name).length;
+  return `<button class="seat${multi?' multi':''}${filled?'':' empty'}${rsv?' rsv':''}${st.sel===id?' sel':''}${st.multi&&st.multi.has(id)?' msel':''}" data-id="${id}" draggable="true" style="${style}${pos}" title="${esc(seatName(id)+': '+label)}"><span>${esc(label)}</span><b>${parseInt(id.slice(-2))}</b></button>`;
 }
 function seatsRow(r,s){let h='';for(let i=1;i<=11;i++){const id=sid(r,s,i);h+=OFF.has(id)?'<div class="off"></div>':seatHTML(id)}return h}
 function renderMap(){
@@ -287,22 +315,26 @@ function renderMap(){
   markFind();
 }
 function renderMob(){
-  const S=st.sec,A=S==='A',m=$('map');m.className='map m'+(A?'':' b');
-  const lab=t=>`<div class="rn"${typeof t==='number'&&t<11?` data-r="${t}"`:''}>${t}</div>`,ai=`<div class="aisle" style="grid-column:${A?13:1};grid-row:2/span 8"></div>`;
-  let h=`<div class="stage" style="grid-column:1/-1">Plataforma</div>`;
-  const row=r=>{let x='';for(let i=1;i<=11;i++){const id=sid(r,S,i);x+=OFF.has(id)?'<div class="off"></div>':seatHTML(id)}return x};
-  let first=true;
-  for(const r of [1,2,3,4]){h+=(A?lab(r):'')+row(r)+(A?'':lab(r));if(first){h+=ai;first=false}}
-  h+=(A?lab('5–8'):'')+`<div class="pub" style="grid-column:${A?'2/13':'2/13'}">Filas 5 a 8 · libre</div>`+(A?'':lab('5–8'));
-  const side=A?[1,2,3]:[9,10,11];
-  for(const r of [9,10]){
-    const seats=side.map(i=>seatHTML(sid(r,S,i))).join(''),pub=`<div class="pub tall" style="grid-column:span 8">Fila ${r} · libre</div>`;
-    h+=A?lab(r)+seats+pub:pub+seats+lab(r);
+  const m=$('map');m.className='map r';
+  const COL={1:3,2:4,3:5,4:6,5:7,9:8,10:9,11:10};
+  const rowOf=(S,i)=>S==='A'?1+i:13+i; // A: rows 2-12, aisle 13, B: rows 14-24
+  let h=`<div class="stage" style="grid-column:1;grid-row:1/26"><span>Plataforma</span></div>`;
+  h+=`<div class="sl" style="grid-column:2;grid-row:2/13"><span>Sección A</span></div><div class="sl" style="grid-column:2;grid-row:14/25"><span>Sección B</span></div>`;
+  for(const r of [1,2,3,4,9,10])h+=`<div class="rn" data-r="${r}" style="grid-column:${COL[r]};grid-row:1">${r}</div>`;
+  h+=``;
+  h+=`<div class="aisle" style="grid-column:3/11;grid-row:13"><span>Pasillo</span></div>`;
+  for(const S of 'AB')for(let i=1;i<=11;i++){
+    const gr=rowOf(S,i);
+    for(const r of [1,2,3,4]){const id=sid(r,S,i);h+=OFF.has(id)?`<div class="off" style="grid-column:${COL[r]};grid-row:${gr}"></div>`:seatHTML(id,`grid-column:${COL[r]};grid-row:${gr}`)}
+    for(const r of [9,10]){const side=S==='A'?i<=3:i>=9;if(side)h+=seatHTML(sid(r,S,i),`grid-column:${COL[r]};grid-row:${gr}`)}
   }
-  h+=(A?lab(11):'')+`<div class="pub" style="grid-column:2/13">Fila 11 · libre</div>`+(A?'':lab(11));
+  for(const S of 'AB'){const a=S==='A'?2:14;
+    h+=`<div class="pub" style="grid-column:7;grid-row:${a}/span 11"></div><div class="pub" style="grid-column:10;grid-row:${a}/span 11"></div>`;
+    h+=`<div class="pub" style="grid-column:8/10;grid-row:${S==='A'?'5/13':'14/22'}"><span>Libre</span></div>`;
+  }
   m.innerHTML=h;markFind();
 }
-function patchSeat(id,flash){const el=document.querySelector(`.seat[data-id="${id}"]`);if(!el)return;const t=document.createElement('div');t.innerHTML=seatHTML(id);const n=t.firstChild;if(flash)n.classList.add('flash');el.replaceWith(n)}
+function patchSeat(id,flash){const el=document.querySelector(`.seat[data-id="${id}"]`);if(!el)return;const t=document.createElement('div');t.innerHTML=seatHTML(id);const n=t.firstChild;n.style.gridColumn=el.style.gridColumn;n.style.gridRow=el.style.gridRow;if(flash)n.classList.add('flash');el.replaceWith(n)}
 
 function renderRsv(){
   const cap=RSV.filter(id=>(st.seats[id]||{}).group!=='inhab');
@@ -319,8 +351,29 @@ function renderEd(){
   const v=st.seats[id]||{};$('edTitle').textContent=seatName(id);$('ed').hidden=false;
   if(document.activeElement!==$('edName'))$('edName').value=v.name||'';
   $('edGroup').value=v.group||'';
+  renderSvcs();
   renderSug();
   $('edBy').textContent=v.at?`Último cambio: ${who(v.by)} · ${ago(v.at)}`:'';
+}
+function linkedSvcs(id,name){
+  const out=[];if(!name)return out;const n=name.toLowerCase();
+  for(const[k]of SVCS){if(k===st.svc)continue;const v=(st.day[st.date+'_'+k]||{})[id];if(v&&(v.name||'').toLowerCase()===n)out.push(k)}
+  return out;
+}
+function renderSvcs(){
+  const id=st.sel;if(!id)return;const v=st.seats[id]||{};const on=linkedSvcs(id,v.name);
+  $('edSvcs').innerHTML=SVCS.map(([k,l])=>{
+    const me=k===st.svc,o=(st.day[st.date+'_'+k]||{})[id],other=!me&&o&&o.name&&!on.includes(k)?o.name:'';
+    return `<button class="svc" data-k="${k}" aria-pressed="${me||on.includes(k)}"${me?' disabled':''}>${l}${other?`<em>${esc(other.split(' ')[0])}</em>`:''}</button>`}).join('');
+}
+async function toggleSvc(k){
+  const id=st.sel;if(!id)return;const v=st.seats[id]||{};
+  if(!v.name){toast('Primero escribí y guardá el nombre');return}
+  const pk=st.date+'_'+k,o=(st.day[pk]||{})[id];const on=linkedSvcs(id,v.name).includes(k);
+  st.undo.push([[id,o?{...o}:null,pk]]);
+  if(on){await applyMany([[id,o.group?{group:o.group}:null,pk]]);toast(`${v.name} ya no está en ${k.slice(0,2)}:${k.slice(2)}`)}
+  else{await applyMany([[id,{name:v.name,group:v.group},pk]]);toast(o&&o.name?`${v.name} reemplaza a ${o.name} a las ${k.slice(0,2)}:${k.slice(2)}`:`${v.name} también a las ${k.slice(0,2)}:${k.slice(2)}`)}
+  renderSvcs();
 }
 function renderSug(){
   if(!MQ.matches||!st.sel){$('sug').innerHTML='';return}
@@ -356,21 +409,23 @@ async function write(id,val,{undo=true}={}){
 }
 async function apply(id,val){return applyMany([[id,val]])}
 async function applyMany(list){
-  const ups=[],dels=[],now=Date.now();
-  for(const[id,val]of list){
-    const clean=val&&(val.name||val.group)?{plan:plan(),seat:id,name:(val.name||'').trim(),group:val.group||'',by:st.me||'',at:now}:null;
-    st.mine[id]=now;
-    if(clean){st.seats[id]=clean;ups.push({plan:clean.plan,seat:id,name:clean.name,group:clean.group,updated_by:clean.by,updated_at:new Date(now).toISOString()})}
-    else{delete st.seats[id];dels.push(id)}
-    if(clean?.name&&!st.people.some(p=>p.toLowerCase()===clean.name.toLowerCase()))addPerson(clean.name);
+  const ups=[],dels={},now=Date.now(),cur=plan(),touched=new Set();
+  for(const[id,val,pk]of list){
+    const p=pk||cur;const map=st.day[p]||(st.day[p]={});touched.add(p);
+    const clean=val&&(val.name||val.group)?{plan:p,seat:id,name:(val.name||'').trim(),group:val.group||'',by:st.me||'',at:now}:null;
+    st.mine[p+id]=now;
+    if(clean){map[id]=clean;ups.push({plan:p,seat:id,name:clean.name,group:clean.group,updated_by:clean.by,updated_at:new Date(now).toISOString()})}
+    else{delete map[id];(dels[p]||(dels[p]=[])).push(id)}
+    if(clean?.name&&!st.people.some(x=>x.toLowerCase()===clean.name.toLowerCase()))addPerson(clean.name);
   }
-  if(list.length>20)renderMap();else list.forEach(([id])=>patchSeat(id));
+  const here=list.filter(([,,pk])=>!pk||pk===cur);
+  if(here.length>20)renderMap();else here.forEach(([id])=>patchSeat(id));
   renderRsv();renderEd();renderLog();renderPeople();
   try{
     if(st.sb){
       if(ups.length){const r=await st.sb.from('seats').upsert(ups);if(r.error)throw r.error}
-      if(dels.length){const r=await st.sb.from('seats').delete().eq('plan',plan()).in('seat',dels);if(r.error)throw r.error}
-    }else LS.set(st.seats);
+      for(const[p,ids]of Object.entries(dels)){const r=await st.sb.from('seats').delete().eq('plan',p).in('seat',ids);if(r.error)throw r.error}
+    }else for(const p of touched)LS.set(st.day[p],p);
   }catch(e){toast('No se pudo guardar. Revisá la conexión.')}
 }
 async function addPerson(n){
@@ -398,23 +453,27 @@ async function placePerson(name,id){
 // subscribe
 const fromRow=r=>({plan:r.plan,seat:r.seat,name:r.name||'',group:r.group||'',by:r.updated_by||'',at:Date.parse(r.updated_at)||0});
 async function fetchPlan(){
-  const p=plan();const {data,error}=await st.sb.from('seats').select('*').eq('plan',p);
+  const d=st.date;const {data,error}=await st.sb.from('seats').select('*').like('plan',d+'_%');
   if(error){setLive('Sin conexión',false);return}
-  if(p!==plan())return;
-  const nw={};for(const r of data)nw[r.seat]=fromRow(r);st.seats=nw;renderAll();
+  if(d!==st.date)return;
+  for(const[k]of SVCS)st.day[d+'_'+k]={};
+  for(const r of data)(st.day[r.plan]||(st.day[r.plan]={}))[r.seat]=fromRow(r);
+  renderAll();
 }
 function onChange(pl){
-  const r=pl.eventType==='DELETE'?pl.old:pl.new;if(!r||r.plan!==plan())return;
-  const mine=Date.now()-(st.mine[r.seat]||0)<4000;
-  if(pl.eventType==='DELETE')delete st.seats[r.seat];else st.seats[r.seat]=fromRow(r);
+  const r=pl.eventType==='DELETE'?pl.old:pl.new;if(!r||!r.plan||!r.plan.startsWith(st.date+'_'))return;
+  const mine=Date.now()-(st.mine[r.plan+r.seat]||0)<4000;
+  const map=st.day[r.plan]||(st.day[r.plan]={});
+  if(pl.eventType==='DELETE')delete map[r.seat];else map[r.seat]=fromRow(r);
   if(mine)return;
+  if(r.plan!==plan()){renderEd();return}
   patchSeat(r.seat,true);renderRsv();renderEd();renderLog();renderPeople();
 }
 function load(){
   if(st.selMode)setSelMode(false);
-  st.seats={};st.sel=null;st.undo=[];
+  st.sel=null;st.undo=[];
   if(st.mode==='live'){renderAll();fetchPlan();joinRoom()}
-  else{st.seats=LS.get();renderAll()}
+  else{for(const[k]of SVCS){const p=st.date+'_'+k;try{st.day[p]=JSON.parse(localStorage.getItem('seat:'+p)||'{}')}catch(e){st.day[p]={}}}renderAll()}
 }
 function joinRoom(){
   if(st.room){st.sb.removeChannel(st.room);st.room=null}
@@ -445,13 +504,18 @@ $('map').addEventListener('dragover',e=>{const s=e.target.closest('.seat');if(s&
 $('map').addEventListener('dragleave',e=>{const s=e.target.closest('.seat');if(s&&!s.contains(e.relatedTarget))s.classList.remove('over')});
 $('map').addEventListener('drop',e=>{const s=e.target.closest('.seat');if(!s||!drag)return;e.preventDefault();s.classList.remove('over');const id=s.dataset.id;if(drag.person)placePerson(drag.person,id);else if(drag.seat)swap(drag.seat,id);drag=null});
 $('people').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;st.pick=st.pick===c.dataset.p?null:c.dataset.p;renderPeople();$('hint').textContent=st.pick?`Ubicando a ${st.pick}: tocá un asiento. Tocá el nombre otra vez (o Esc) para terminar.`:'Tocá un asiento para escribir un nombre, o arrastrá una persona de la lista hasta el asiento. Para apartar una fila entera para un grupo, tocá el número de fila.'};
-const saveEd=()=>{if(!st.sel)return;const v=st.seats[st.sel]||{};const n=$('edName').value.trim(),g=$('edGroup').value;if(n===(v.name||'')&&g===(v.group||''))return;write(st.sel,{name:n,group:g})};
+const saveEd=()=>{if(!st.sel)return;const id=st.sel,v=st.seats[id]||{};const n=$('edName').value.trim(),g=$('edGroup').value;if(n===(v.name||'')&&g===(v.group||''))return;
+  const links=linkedSvcs(id,v.name),val={name:n,group:g};
+  const list=[[id,val],...links.map(k=>[id,n?val:null,st.date+'_'+k])];
+  st.undo.push(list.map(([i,,pk])=>{const o=(st.day[pk||plan()]||{})[i];return[i,o?{...o}:null,pk]}));
+  applyMany(list);if(links.length&&n)toast('Cambiado también en '+links.map(k=>k.slice(0,2)+':'+k.slice(2)).join(' y '))};
 $('edSave').onclick=()=>{saveEd();toast('Guardado')};
 $('edName').addEventListener('keydown',e=>{if(e.key==='Enter'){saveEd();toast('Guardado')}});
 $('edName').addEventListener('blur',saveEd);
 $('edGroup').onchange=saveEd;
 $('edClear').onclick=()=>{if(st.sel){write(st.sel,null);$('edName').value=''}};
 $('undo').onclick=undo;
+$('edSvcs').onclick=e=>{const b=e.target.closest('.svc');if(b&&!b.disabled)toggleSvc(b.dataset.k)};
 $('edName').addEventListener('input',renderSug);
 $('sug').addEventListener('mousedown',e=>e.preventDefault());
 $('sug').onclick=e=>{const c=e.target.closest('.chip');if(!c||!st.sel)return;$('edName').value=c.dataset.n;placePerson(c.dataset.n,st.sel);toast(c.dataset.n+' → '+short(st.sel))};
@@ -463,7 +527,7 @@ $('secsw').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.sec=b.
 MQ.addEventListener?.('change',()=>{setZ(MQ.matches?1:st.z);renderMap()});
 $('pAddBtn').onclick=()=>{addPerson($('pAdd').value);$('pAdd').value=''};
 $('pAdd').addEventListener('keydown',e=>{if(e.key==='Enter'){addPerson($('pAdd').value);$('pAdd').value=''}});
-$('find').oninput=()=>{if(MQ.matches){const q=$('find').value.trim().toLowerCase();const hit=q&&Object.entries(st.seats).find(([,v])=>(v.name||'').toLowerCase().includes(q));if(hit){const s=hit[0].match(/[AB]/)[0];if(s!==st.sec){st.sec=s;document.querySelectorAll('#secsw button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.s===s));renderMap()}}}const f=markFind();if(f)f.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})};
+$('find').oninput=()=>{if(MQ.matches){const q=$('find').value.trim().toLowerCase();const hit=q&&Object.entries(st.seats).find(([,v])=>(v.name||'').toLowerCase().includes(q));if(hit){const s=hit[0].match(/[AB]/)[0];if(false){st.sec=s;document.querySelectorAll('#secsw button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.s===s));renderMap()}}}const f=markFind();if(f)f.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})};
 const setZ=z=>{if(MQ.matches){$('map').style.setProperty('--z',1);return}st.z=Math.max(.5,Math.min(1.3,z));$('map').style.setProperty('--z',st.z);try{localStorage.setItem('seat:z',st.z)}catch(e){}};
 $('zin').onclick=()=>setZ(st.z+.1);$('zout').onclick=()=>setZ(st.z-.1);
 document.addEventListener('keydown',e=>{
@@ -472,7 +536,7 @@ document.addEventListener('keydown',e=>{
 });
 
 // multi-select
-function rowSeats(r){return ALL.filter(id=>parseInt(id)===r&&(!MQ.matches||id.includes(st.sec)))}
+function rowSeats(r){return ALL.filter(id=>parseInt(id)===r)}
 function setSelMode(on){
   st.selMode=on;if(!on)st.multi.clear();
   if(on&&st.sel){const p=st.sel;st.sel=null;patchSeat(p);renderEd()}
