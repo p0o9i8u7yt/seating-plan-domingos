@@ -377,7 +377,7 @@ async function toggleSvc(k){
 const fold=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function suggest(q){
   q=fold(q.trim());const pm=placedOf(),cur=fold((st.seats[st.sel]||{}).name||'');
-  const all=[...new Set([...st.people,...Object.values(st.seats).map(v=>v.name).filter(Boolean)])];
+  const all=[...new Set(st.people)];
   const score=n=>{const f=fold(n);if(!q)return 3;if(f.startsWith(q))return 0;if(f.split(/\s+/).some(w=>w.startsWith(q)))return 1;if(q.length>=3&&f.includes(q))return 2;return 9};
   return all.filter(n=>fold(n)!==cur||q).map(n=>[n,score(n)]).filter(([,sc])=>sc<9)
     .sort((a,b)=>a[1]-b[1]||(!!pm[a[0].toLowerCase()])-(!!pm[b[0].toLowerCase()])||a[0].localeCompare(b[0],'es')).map(([n])=>n);
@@ -401,7 +401,7 @@ async function resolveNames(ids){
 }
 function placedOf(){const m={};for(const[id,v]of Object.entries(st.seats))if(v.name)m[v.name.toLowerCase()]=id;return m}
 function renderPeople(){
-  const pm=placedOf();const names=[...new Set([...st.people,...Object.values(st.seats).map(v=>v.name).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'es'));
+  const pm=placedOf();const names=[...new Set(st.people)].sort((a,b)=>a.localeCompare(b,'es'));
   $('people').innerHTML=names.map(n=>{const at=pm[n.toLowerCase()];return `<button class="chip${at?' placed':''}${st.pick===n?' pick':''}" draggable="true" data-p="${esc(n)}">${esc(n)}${at?`<em>${short(at)}</em>`:''}</button>`}).join('')||'<span class="mute">Sin personas todavía.</span>';
   $('plist').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');
 }
@@ -424,7 +424,6 @@ async function applyMany(list){
     st.mine[p+id]=now;
     if(clean){map[id]=clean;ups.push({plan:p,seat:id,name:clean.name,group:clean.group,updated_by:clean.by,updated_at:new Date(now).toISOString()})}
     else{delete map[id];(dels[p]||(dels[p]=[])).push(id)}
-    if(clean?.name&&!st.people.some(x=>x.toLowerCase()===clean.name.toLowerCase()))addPerson(clean.name);
   }
   const here=list.filter(([,,pk])=>!pk||pk===cur);
   if(here.length>20)renderMap();else here.forEach(([id])=>patchSeat(id));
@@ -512,7 +511,8 @@ $('map').addEventListener('dragover',e=>{const s=e.target.closest('.seat');if(s&
 $('map').addEventListener('dragleave',e=>{const s=e.target.closest('.seat');if(s&&!s.contains(e.relatedTarget))s.classList.remove('over')});
 $('map').addEventListener('drop',e=>{const s=e.target.closest('.seat');if(!s||!drag)return;e.preventDefault();s.classList.remove('over');const id=s.dataset.id;if(drag.person)placePerson(drag.person,id);else if(drag.seat)swap(drag.seat,id);drag=null});
 $('people').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;st.pick=st.pick===c.dataset.p?null:c.dataset.p;renderPeople();$('hint').textContent=st.pick?`Ubicando a ${st.pick}: tocá un asiento. Tocá el nombre otra vez (o Esc) para terminar.`:'Tocá un asiento para escribir un nombre, o arrastrá una persona de la lista hasta el asiento. Para apartar una fila entera de un lado, tocá un asiento de esa fila y usá "Cambiar toda la fila", o tocá el número de fila de ese lado.'};
-const saveEd=()=>{if(!st.sel)return;const id=st.sel,v=st.seats[id]||{};const n=$('edName').value.trim(),g=$('edGroup').value;if(n===(v.name||'')&&g===(v.group||''))return;
+const canon=n=>{const f=fold(n.trim().replace(/\s+/g,' '));return st.people.find(p=>fold(p)===f)||n.trim().replace(/\s+/g,' ')};
+const saveEd=()=>{if(!st.sel)return;const id=st.sel,v=st.seats[id]||{};const n=canon($('edName').value),g=$('edGroup').value;if(n===(v.name||'')&&g===(v.group||''))return;
   const links=linkedSvcs(id,v.name),val={name:n,group:g};
   const list=[[id,val],...links.map(k=>[id,n?val:null,st.date+'_'+k])];
   st.undo.push(list.map(([i,,pk])=>{const o=(st.day[pk||plan()]||{})[i];return[i,o?{...o}:null,pk]}));
