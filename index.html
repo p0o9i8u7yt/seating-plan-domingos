@@ -104,24 +104,25 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
 .map.m .aisle{border-radius:4px}
 .map.m .door,.map.m .door2{border-radius:5px}
 @media(max-width:700px){
-  .map.r{display:grid;grid-template-columns:18px 12px repeat(4,minmax(0,1.2fr)) 5px repeat(2,minmax(0,1.1fr)) 5px;grid-template-rows:30px repeat(11,42px) 24px repeat(11,42px);gap:3px;width:100%;zoom:1}
-  .map.r .stage{font-size:11px;display:flex;align-items:center;justify-content:center;padding:0;border-radius:8px 0 0 8px;font-size:13px}
-  .map.r .stage span,.map.r .sl span,.map.r .pub span{writing-mode:vertical-rl;transform:rotate(180deg)}
-  .map.r .sl{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--mute);border-right:2px solid var(--ink)}
-  .map.r .rn{font-size:15px;border-radius:6px}
-  .map.r .rn[data-r]{background:var(--line)}
-  .map.r .aisle{border-radius:4px}
-  .map.r .aisle span{writing-mode:horizontal-tb;transform:none;font-size:11px}
-  .map.r .seat{height:auto;min-height:0;padding:0 3px;border-radius:6px;justify-content:center}
-  .map.r .seat:hover{transform:none}
-  .map.r .seat span{writing-mode:horizontal-tb;transform:none;font-size:12px;line-height:1.1;font-weight:600;max-width:100%;white-space:normal;text-align:center;overflow-wrap:normal;word-break:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .map.r .seat b{display:none}
-  .map.r .seat.msel::after{top:auto;bottom:1px;left:auto;right:3px;font-size:11px}
-  .map.r .off{height:auto;border-radius:6px}
-  .map.r .pub{min-height:0;border-radius:6px;font-size:12px}
-  #secsw{display:none!important}
-  .map.r~*{}
-  .mapwrap:has(.map.r){padding:6px}
+  #secsw{display:flex!important}
+  .mapwrap{overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:6px 0;border-radius:10px;overscroll-behavior-x:contain}
+  .map{--sw:calc((100vw - 16px - 8px - 22px - 11*3px - 10px)/11);grid-template-columns:22px repeat(11,var(--sw)) 14px repeat(11,var(--sw)) 22px;column-gap:3px;row-gap:4px;zoom:1!important;margin:0}
+  .snap{scroll-snap-align:start;width:1px}
+  .map .stage{font-size:15px;padding:10px;border-radius:8px 8px 24px 24px}
+  .map .stage{text-align:left}
+  .map .stage span{display:inline-block;position:sticky;left:calc(50vw - 8px - 44px)}
+  .map .sec{font-size:13px}
+  .map .seat{height:118px;border-radius:5px;padding:4px 0 14px}
+  .map .seat span{font-size:12px;line-height:1.05;white-space:normal;max-height:100%;text-align:start}
+  .map .seat b{font-size:10px;bottom:2px}
+  .map .seat:hover{transform:none}
+  .map .off{height:118px;border-radius:5px}
+  .map .rn{font-size:15px}
+  .map .rn small{font-size:9px}
+  .map .rn[data-r]{background:var(--line);border-radius:6px}
+  .map .pub{font-size:12px;text-align:center;padding:4px}
+  .map .door span,.map .door2 span{font-size:10px}
+  .map .aisle span{font-size:11px}
   .stagearea{padding-inline:8px}
   header{padding-top:12px}
   .sub{display:none}
@@ -129,7 +130,7 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
   .tabs{margin-top:10px}
   .tabs button{padding:0 16px;flex:1}
   .stagearea{padding:12px 10px 16px;border-right:0}
-  .mapwrap{padding:8px;border-radius:10px}
+  .mapwrap{padding:6px 0;border-radius:10px}
   #zin,#zout,#hint,.legend{display:none}
   .bar .grp{width:100%}
   .bar .grp>*{flex:1}
@@ -299,9 +300,8 @@ function seatHTML(id,pos=''){
 }
 function seatsRow(r,s){let h='';for(let i=1;i<=11;i++){const id=sid(r,s,i);h+=OFF.has(id)?'<div class="off"></div>':seatHTML(id)}return h}
 function renderMap(){
-  if(MQ.matches)return renderMob();
   $('map').className='map';
-  let h=`<div class="stage">Plataforma</div><div></div><div class="sec" style="grid-column:2/13">Sección A</div><div class="aisle" style="grid-row:2/span 9"><span>Pasillo</span></div><div class="sec" style="grid-column:14/25">Sección B</div><div></div>`;
+  let h=`<div class="stage"><span>Plataforma</span></div><div class="snap" id="snapA" style="grid-column:1;grid-row:2"></div><div class="snap" id="snapB" style="grid-column:13;grid-row:2"></div><div></div><div class="sec" style="grid-column:2/13">Sección A</div><div class="aisle" style="grid-row:2/span 9"><span>Pasillo</span></div><div class="sec" style="grid-column:14/25">Sección B</div><div></div>`;
   for(const r of [1,2,3,4])h+=`<div class="rn" data-r="${r}" title="Seleccionar fila ${r}">${r}${r<=2?'<small>Reservado</small>':''}</div>${seatsRow(r,'A')}${seatsRow(r,'B')}<div class="rn" data-r="${r}" title="Seleccionar fila ${r}">${r}</div>`;
   h+=`<div class="rn" style="font-size:14px">5–8</div><div class="pub" style="grid-column:2/13">Filas 5 a 8 · ubicación libre</div><div class="pub" style="grid-column:14/25">Filas 5 a 8 · ubicación libre</div><div class="rn" style="font-size:14px">5–8</div>`;
   for(const r of [9,10]){
@@ -313,26 +313,6 @@ function renderMap(){
   $('map').innerHTML=h;
   // row numbers for 9/10 sit inside the door cells, so show them on the side seats via title only
   markFind();
-}
-function renderMob(){
-  const m=$('map');m.className='map r';
-  const COL={1:3,2:4,3:5,4:6,5:7,9:8,10:9,11:10};
-  const rowOf=(S,i)=>S==='A'?1+i:13+i; // A: rows 2-12, aisle 13, B: rows 14-24
-  let h=`<div class="stage" style="grid-column:1;grid-row:1/26"><span>Plataforma</span></div>`;
-  h+=`<div class="sl" style="grid-column:2;grid-row:2/13"><span>Sección A</span></div><div class="sl" style="grid-column:2;grid-row:14/25"><span>Sección B</span></div>`;
-  for(const r of [1,2,3,4,9,10])h+=`<div class="rn" data-r="${r}" style="grid-column:${COL[r]};grid-row:1">${r}</div>`;
-  h+=``;
-  h+=`<div class="aisle" style="grid-column:3/11;grid-row:13"><span>Pasillo</span></div>`;
-  for(const S of 'AB')for(let i=1;i<=11;i++){
-    const gr=rowOf(S,i);
-    for(const r of [1,2,3,4]){const id=sid(r,S,i);h+=OFF.has(id)?`<div class="off" style="grid-column:${COL[r]};grid-row:${gr}"></div>`:seatHTML(id,`grid-column:${COL[r]};grid-row:${gr}`)}
-    for(const r of [9,10]){const side=S==='A'?i<=3:i>=9;if(side)h+=seatHTML(sid(r,S,i),`grid-column:${COL[r]};grid-row:${gr}`)}
-  }
-  for(const S of 'AB'){const a=S==='A'?2:14;
-    h+=`<div class="pub" style="grid-column:7;grid-row:${a}/span 11"></div><div class="pub" style="grid-column:10;grid-row:${a}/span 11"></div>`;
-    h+=`<div class="pub" style="grid-column:8/10;grid-row:${S==='A'?'5/13':'14/22'}"><span>Libre</span></div>`;
-  }
-  m.innerHTML=h;markFind();
 }
 function patchSeat(id,flash){const el=document.querySelector(`.seat[data-id="${id}"]`);if(!el)return;const t=document.createElement('div');t.innerHTML=seatHTML(id);const n=t.firstChild;n.style.gridColumn=el.style.gridColumn;n.style.gridRow=el.style.gridRow;if(flash)n.classList.add('flash');el.replaceWith(n)}
 
@@ -523,11 +503,12 @@ const closeEd=()=>{const p=st.sel;st.sel=null;if(p)patchSeat(p);renderEd()};
 $('edClose').onclick=closeEd;
 const step=d=>{if(!st.sel)return;saveEd();const vis=[...document.querySelectorAll('#map .seat')].map(e=>e.dataset.id);let i=vis.indexOf(st.sel)+d;if(i<0||i>=vis.length)return;const p=st.sel;st.sel=vis[i];patchSeat(p);patchSeat(st.sel);renderEd()};
 $('edPrev').onclick=()=>step(-1);$('edNext').onclick=()=>step(1);
-$('secsw').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.sec=b.dataset.s;document.querySelectorAll('#secsw button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderMap()};
+$('secsw').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=$('snap'+b.dataset.s);if(t)$('wrap').scrollTo({left:t.offsetLeft-$('map').offsetLeft,behavior:'smooth'})};
+$('wrap').addEventListener('scroll',()=>{const b=$('snapB');if(!b)return;const onB=$('wrap').scrollLeft>(b.offsetLeft-$('map').offsetLeft)/2;document.querySelectorAll('#secsw button').forEach(x=>x.setAttribute('aria-pressed',(x.dataset.s==='B')===onB))},{passive:true});
 MQ.addEventListener?.('change',()=>{setZ(MQ.matches?1:st.z);renderMap()});
 $('pAddBtn').onclick=()=>{addPerson($('pAdd').value);$('pAdd').value=''};
 $('pAdd').addEventListener('keydown',e=>{if(e.key==='Enter'){addPerson($('pAdd').value);$('pAdd').value=''}});
-$('find').oninput=()=>{if(MQ.matches){const q=$('find').value.trim().toLowerCase();const hit=q&&Object.entries(st.seats).find(([,v])=>(v.name||'').toLowerCase().includes(q));if(hit){const s=hit[0].match(/[AB]/)[0];if(false){st.sec=s;document.querySelectorAll('#secsw button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.s===s));renderMap()}}}const f=markFind();if(f)f.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})};
+$('find').oninput=()=>{if(MQ.matches){const q=$('find').value.trim().toLowerCase();const hit=q&&Object.entries(st.seats).find(([,v])=>(v.name||'').toLowerCase().includes(q));if(hit){const s=hit[0].match(/[AB]/)[0];if(false){st.sec=s;document.querySelectorAll('#secsw button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.s===s));renderMap()}}}const f=markFind();if(f)f.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'})};
 const setZ=z=>{if(MQ.matches){$('map').style.setProperty('--z',1);return}st.z=Math.max(.5,Math.min(1.3,z));$('map').style.setProperty('--z',st.z);try{localStorage.setItem('seat:z',st.z)}catch(e){}};
 $('zin').onclick=()=>setZ(st.z+.1);$('zout').onclick=()=>setZ(st.z-.1);
 document.addEventListener('keydown',e=>{
