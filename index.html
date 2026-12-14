@@ -238,7 +238,7 @@ body.selmode main{padding-bottom:170px}
         <div><div style="font-size:14px;font-weight:600;margin-bottom:4px">Se queda también en</div><div class="svcs" id="edSvcs"></div></div>
         <div class="rowbox" style="border-top:0;padding-top:0"><div style="font-size:14px;font-weight:600">Tag de este asiento</div><div class="gs" id="seatGs"></div><select id="edGroup" hidden aria-hidden="true"></select></div>
         <div class="row"><button class="btn pri" id="edSave">Guardar</button><button class="btn" id="edClear">Vaciar asiento</button></div>
-        <div class="rowbox"><div style="font-size:14px;font-weight:600" id="rowTitle">Cambiar toda la fila</div><div class="mute" style="font-size:13px">Solo este lado. Los nombres escritos se mantienen.</div><div class="gs" id="rowGs"></div></div>
+        <div class="rowbox"><div style="font-size:14px;font-weight:600" id="rowTitle">Cambiar toda la fila</div><div class="mute" style="font-size:13px">Solo este lado. Los asientos con tag (YOUTH, PWH, Banda, etc.) quedan fijos.</div><div class="gs" id="rowGs"></div></div>
         <div class="mute" id="edBy"></div>
       </div>
       <datalist id="plist"></datalist>
@@ -357,11 +357,15 @@ function renderRowGs(){
   $('rowTitle').textContent=`Cambiar toda la fila ${r} · Sección ${S} (${n} asientos)`;
   $('rowGs').innerHTML=Object.entries(G).filter(([k])=>k).map(([k,g])=>`<button data-g="${k}" style="background:${g.c};color:${g.t}">${g.l}</button>`).join('')+'<button data-g="" class="clr">Vaciar fila</button>';
 }
+const FREE=new Set(['','reservado']);
+const isFixed=i=>!FREE.has((st.seats[i]||{}).group||'');
+const fixedNote=n=>n?` (${n} con tag fijo no se tocaron)`:'';
 async function rowApply(g){
-  const id=st.sel;if(!id)return;const r=parseInt(id),S=id.match(/[AB]/)[0];const ids=rowSeats(r,S);
+  const id=st.sel;if(!id)return;const r=parseInt(id),S=id.match(/[AB]/)[0];const all=rowSeats(r,S),ids=all.filter(i=>!isFixed(i)),skip=all.length-ids.length;
+  if(!ids.length){toast('Todos los asientos de esta fila tienen tag fijo');return}
   st.undo.push(ids.map(i=>[i,st.seats[i]?{...st.seats[i]}:null]));
   await applyMany(ids.map(i=>[i,g?{name:g==='inhab'?'':(st.seats[i]||{}).name||'',group:g}:null]));
-  toast(g?`Fila ${r} · Sección ${S} → ${G[g].l}`:`Fila ${r} · Sección ${S} vaciada`);
+  toast((g?`Fila ${r} · Sección ${S} → ${G[g].l}`:`Fila ${r} · Sección ${S} vaciada`)+fixedNote(skip));
 }
 function linkedSvcs(id,name){
   const out=[];if(!name)return out;const n=name.toLowerCase();
@@ -582,12 +586,13 @@ function renderBulk(){
   $('bulkClear').disabled=!n;$('bulkNone').disabled=!n;
 }
 async function bulkApply(g){
-  const ids=[...st.multi];if(!ids.length)return;
+  const sel=[...st.multi];if(!sel.length)return;const ids=sel.filter(i=>!isFixed(i)),skip=sel.length-ids.length;
+  if(!ids.length){toast('Los asientos seleccionados tienen tag fijo. Cambialos de a uno.');return}
   st.undo.push(ids.map(id=>[id,st.seats[id]?{...st.seats[id]}:null]));
   const list=ids.map(id=>[id,g===null?null:{name:g==='inhab'?'':(st.seats[id]||{}).name||'',group:g}]);
   setSelMode(false);
   await applyMany(list);
-  toast(g===null?`${ids.length} asientos vaciados`:`${ids.length} asientos → ${G[g].l}`);
+  toast((g===null?`${ids.length} asientos vaciados`:`${ids.length} asientos → ${G[g].l}`)+fixedNote(skip));
 }
 $('selBtn').onclick=()=>setSelMode(!st.selMode);
 $('bulkDone').onclick=()=>setSelMode(false);
