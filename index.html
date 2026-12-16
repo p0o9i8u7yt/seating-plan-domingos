@@ -38,6 +38,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0;min-height:cal
 .bar .grp{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .btn{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--seat);cursor:pointer;font-weight:500}
 .btn:hover{border-color:var(--ink)}
+#copy,#dl{max-width:190px}
 .btn.pri{background:var(--red);border-color:var(--red);color:#fff}
 .btn.sq{width:44px;padding:0}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -152,6 +153,7 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
   .people{max-height:none}
   .chip{min-height:44px}
   #copy,#dl,#selBtn,#undo{flex:1 1 calc(50% - 4px)!important}
+  #copy,#dl{max-width:none}
   #confirmIn{flex:1 1 100%}
   body .bulk .gs,body .rowbox .gs:not(#seatGs){flex-wrap:nowrap;overflow-x:auto;padding:3px 3px 6px}
   body .rowbox .gs button{flex:none}
@@ -304,9 +306,9 @@ const LS={get(){try{return JSON.parse(localStorage.getItem('seat:'+plan())||'{}'
  ppl(){try{return JSON.parse(localStorage.getItem('seat:people')||'[]')}catch(e){return[]}},setPpl(v){try{localStorage.setItem('seat:people',JSON.stringify(v))}catch(e){}}};
 
 function seatHTML(id,pos=''){
-  const v=st.seats[id]||{};const g=G[v.group||'']||G[''];
-  const filled=!!(v.name||v.group);const rsv=parseInt(id)<=2;
-  const label=MQ.matches?(v.name?v.name:(v.group?(SH[v.group]||g.l):'')):(v.name||(v.group?g.l:'Libre'));
+  const v=st.seats[id]||{};const resv=v.group==='reservado'&&!v.name;const g=resv?G['']:(G[v.group||'']||G['']);
+  const filled=!!(v.name||(v.group&&!resv));const rsv=parseInt(id)<=2||resv;
+  const label=resv?(MQ.matches?'Reserv.':'Reservado'):MQ.matches?(v.name?v.name:(v.group?(SH[v.group]||g.l):'')):(v.name||(v.group?g.l:'Libre'));
   const style=g.c?`background:${g.c};color:${g.t};border-color:${g.c};`:'';
   const multi=v.name&&linkedSvcs(id,v.name).length;
   return `<button class="seat${multi?' multi':''}${filled?'':' empty'}${rsv?' rsv':''}${st.sel===id?' sel':''}${st.multi&&st.multi.has(id)?' msel':''}" data-id="${id}" draggable="true" style="${style}${pos}" title="${esc(seatName(id)+': '+label)}"><span>${esc(label)}</span><b>${parseInt(id.slice(-2))}</b></button>`;
@@ -331,7 +333,7 @@ function patchSeat(id,flash){const el=document.querySelector(`.seat[data-id="${i
 
 function renderRsv(){
   const cap=RSV.filter(id=>(st.seats[id]||{}).group!=='inhab');
-  const full=cap.filter(id=>{const v=st.seats[id];return v&&(v.name||v.group)});
+  const full=cap.filter(id=>{const v=st.seats[id];return v&&(v.name||(v.group&&v.group!=='reservado'))});
   const empty=cap.filter(id=>!full.includes(id));
   $('rsvN').innerHTML=`${full.length}<small> / ${cap.length} ocupados</small>`;
   $('rsvBar').style.width=(cap.length?100*full.length/cap.length:0)+'%';
@@ -464,10 +466,8 @@ async function swap(a,b){
   st.undo.push([[a,va],[b,vb]]);await applyMany([[a,vb],[b,va]]);
 }
 async function placePerson(name,id){
-  const pm=placedOf();const was=pm[name.toLowerCase()];const steps=[[id,st.seats[id]?{...st.seats[id]}:null]];
-  if(was&&was!==id){steps.push([was,{...st.seats[was]}]);}
-  st.undo.push(steps);
-  if(was&&was!==id){const w=st.seats[was];await apply(was,w.group?{group:w.group}:null)}
+  st.undo.push([[id,st.seats[id]?{...st.seats[id]}:null]]);
+  const cg=(st.seats[id]||{}).group;
   await apply(id,{name,group:(st.seats[id]||{}).group==='inhab'?'':(st.seats[id]||{}).group||''});
   patchSeat(id,true);
 }
