@@ -271,8 +271,8 @@ body.selmode main{padding-bottom:170px}
 const $=s=>document.getElementById(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SVCS=[['1030','10:30'],['1230','12:30'],['1730','17:30'],['2000','20:00']];
-const G={'':{l:'Persona',c:'',t:''},youth:{l:'YOUTH',c:'#fff1cc',t:'#8a5a00'},pwh:{l:'PWH',c:'#ffe2cc',t:'#9c4206'},banda:{l:'Banda',c:'#fde69a',t:'#5a4500'},eventos:{l:'Eventos',c:'#fff5a8',t:'#4f4700'},prev:{l:'Prevención',c:'#dedede',t:'#2b2b2b'},social:{l:'Social Media',c:'#e3d9f6',t:'#43336f'},prod:{l:'Productor Creativo',c:'#d4efd0',t:'#1f541a'},lider:{l:'Líder de reunión',c:'#d6e6fb',t:'#1b4478'},pastoral:{l:'Cuidado Pastoral',c:'#fadbe5',t:'#7d1f40'},reservado:{l:'Reservado',c:'#ffd3d6',t:'#8f0f17'},frontline:{l:'Frontline',c:'#cdeef0',t:'#0b5559'},inhab:{l:'Inhabilitado',c:'#1b1b1b',t:'#ffffff'}};
-const SH={inhab:'Bloq.',prev:'Prev.',social:'Social',prod:'Prod.',lider:'Líder',pastoral:'Pastoral',reservado:'Reserv.',frontline:'Front'};
+const G={'':{l:'Persona',c:'',t:''},youth:{l:'YOUTH',c:'#fff1cc',t:'#8a5a00'},pwh:{l:'PWH',c:'#ffe2cc',t:'#9c4206'},banda:{l:'Banda',c:'#fde69a',t:'#5a4500'},eventos:{l:'Eventos',c:'#fff5a8',t:'#4f4700'},prev:{l:'Prevención',c:'#dedede',t:'#2b2b2b'},social:{l:'Social Media',c:'#e3d9f6',t:'#43336f'},prod:{l:'Productor Creativo',c:'#d4efd0',t:'#1f541a'},lider:{l:'Líder de reunión',c:'#d6e6fb',t:'#1b4478'},pastoral:{l:'Cuidado Pastoral',c:'#fadbe5',t:'#7d1f40'},frontline:{l:'Frontline',c:'#cdeef0',t:'#0b5559'},inhab:{l:'Inhabilitado',c:'#1b1b1b',t:'#ffffff'}};
+const SH={inhab:'Bloq.',prev:'Prev.',social:'Social',prod:'Prod.',lider:'Líder',pastoral:'Pastoral',frontline:'Front'};
 const OFF=new Set(['1B11','4B02','4B03','4B04','4B05','4B06','4B07','4B08','4B09','4B10','4B11']);
 const sid=(r,s,i)=>r+s+String(i).padStart(2,'0');
 const seatName=id=>`Fila ${parseInt(id)} · Sección ${id.match(/[AB]/)[0]} · asiento ${parseInt(id.slice(-2))}`;
@@ -306,9 +306,9 @@ const LS={get(){try{return JSON.parse(localStorage.getItem('seat:'+plan())||'{}'
  ppl(){try{return JSON.parse(localStorage.getItem('seat:people')||'[]')}catch(e){return[]}},setPpl(v){try{localStorage.setItem('seat:people',JSON.stringify(v))}catch(e){}}};
 
 function seatHTML(id,pos=''){
-  const v=st.seats[id]||{};const resv=v.group==='reservado'&&!v.name;const g=resv?G['']:(G[v.group||'']||G['']);
-  const filled=!!(v.name||(v.group&&!resv));const rsv=parseInt(id)<=2||resv;
-  const label=resv?(MQ.matches?'Reserv.':'Reservado'):MQ.matches?(v.name?v.name:(v.group?(SH[v.group]||g.l):'')):(v.name||(v.group?g.l:'Libre'));
+  const v=st.seats[id]||{};const g=G[v.group||'']||G[''];
+  const filled=!!(v.name||v.group);const rsv=parseInt(id)<=2;
+  const label=MQ.matches?(v.name?v.name:(v.group?(SH[v.group]||g.l):'Reservado')):(v.name||(v.group?g.l:'Reservado'));
   const style=g.c?`background:${g.c};color:${g.t};border-color:${g.c};`:'';
   const multi=v.name&&linkedSvcs(id,v.name).length;
   return `<button class="seat${multi?' multi':''}${filled?'':' empty'}${rsv?' rsv':''}${st.sel===id?' sel':''}${st.multi&&st.multi.has(id)?' msel':''}" data-id="${id}" draggable="true" style="${style}${pos}" title="${esc(seatName(id)+': '+label)}"><span>${esc(label)}</span><b>${parseInt(id.slice(-2))}</b></button>`;
@@ -333,7 +333,7 @@ function patchSeat(id,flash){const el=document.querySelector(`.seat[data-id="${i
 
 function renderRsv(){
   const cap=RSV.filter(id=>(st.seats[id]||{}).group!=='inhab');
-  const full=cap.filter(id=>{const v=st.seats[id];return v&&(v.name||(v.group&&v.group!=='reservado'))});
+  const full=cap.filter(id=>{const v=st.seats[id];return v&&(v.name||v.group)});
   const empty=cap.filter(id=>!full.includes(id));
   $('rsvN').innerHTML=`${full.length}<small> / ${cap.length} ocupados</small>`;
   $('rsvBar').style.width=(cap.length?100*full.length/cap.length:0)+'%';
@@ -361,7 +361,7 @@ function renderRowGs(){
   $('rowTitle').textContent=`Cambiar toda la fila ${r} · Sección ${S} (${n} asientos)`;
   $('rowGs').innerHTML=Object.entries(G).filter(([k])=>k).map(([k,g])=>`<button data-g="${k}" style="background:${g.c};color:${g.t}">${g.l}</button>`).join('')+'<button data-g="" class="clr">Vaciar fila</button>';
 }
-const FREE=new Set(['','reservado']);
+const FREE=new Set(['']);
 const isFixed=i=>!FREE.has((st.seats[i]||{}).group||'');
 const fixedNote=n=>n?` (${n} con tag fijo no se tocaron)`:'';
 async function rowApply(g){
