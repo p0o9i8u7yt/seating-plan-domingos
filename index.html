@@ -30,6 +30,7 @@ header select{background:#1f1f1f;border-color:#3a3a3a;color:#fff}
 .live.on i{background:#ff2d38;box-shadow:0 0 0 4px #ff2d3833}
 .tabs{display:flex;gap:4px;margin-top:16px;overflow-x:auto}
 .tabs button{flex:none;min-height:46px;padding:0 22px;border:0;border-radius:10px 10px 0 0;background:#1f1f1f;color:#cfcfcf;font-weight:600;cursor:pointer}
+.tabs button.sp{background:#3a0d10;color:#ffd5d8}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0;min-height:calc(100% - 140px)}
 @media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}}
@@ -133,7 +134,7 @@ aside{padding:16px max(2vw,16px) 28px;display:flex;flex-direction:column;gap:22p
   .sub{display:none}
   .top{align-items:center}
   .tabs{margin-top:10px}
-  .tabs button{padding:0 16px;flex:1}
+  .tabs button{padding:0 14px;flex:1 0 auto;min-width:70px}
   .stagearea{padding:12px 10px 16px;border-right:0}
   .mapwrap{padding:6px 0;border-radius:10px}
   #zin,#zout,#hint,.legend{display:none}
@@ -182,7 +183,7 @@ body.selmode main{padding-bottom:170px}
 .rowbox .gs button{min-height:40px;padding:0 12px;border-radius:20px;border:1px solid #0002;font-weight:600;font-size:14px;cursor:pointer}
 .rowbox .gs button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
 .rowbox .gs .clr{background:var(--seat);color:var(--ink);border-color:var(--line)}
-.svcs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.svcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
 .svc{min-height:44px;border-radius:8px;border:1.5px solid var(--line);background:var(--seat);font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 .svc em{font-style:normal;font-size:11px;font-weight:500;color:var(--mute)}
 .svc[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
@@ -270,7 +271,9 @@ body.selmode main{padding-bottom:170px}
 {
 const $=s=>document.getElementById(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SVCS=[['1030','10:30'],['1230','12:30'],['1730','17:30'],['2000','20:00']];
+const BASE_SVCS=[['1030','10:30'],['1230','12:30'],['1730','17:30'],['2000','20:00']];
+let SVCS=BASE_SVCS.slice();const SPECIAL={};
+const svcName=k=>(SVCS.find(([x])=>x===k)||BASE_SVCS.find(([x])=>x===k)||[k,k])[1];
 const G={'':{l:'Persona',c:'',t:''},youth:{l:'YOUTH',c:'#fff1cc',t:'#8a5a00'},pwh:{l:'PWH',c:'#ffe2cc',t:'#9c4206'},banda:{l:'Banda',c:'#fde69a',t:'#5a4500'},eventos:{l:'Eventos',c:'#fff5a8',t:'#4f4700'},prev:{l:'Prevención',c:'#dedede',t:'#2b2b2b'},social:{l:'Social Media',c:'#e3d9f6',t:'#43336f'},prod:{l:'Productor Creativo',c:'#d4efd0',t:'#1f541a'},lider:{l:'Líder de reunión',c:'#d6e6fb',t:'#1b4478'},pastoral:{l:'Cuidado Pastoral',c:'#fadbe5',t:'#7d1f40'},frontline:{l:'Frontline',c:'#cdeef0',t:'#0b5559'},inhab:{l:'Inhabilitado',c:'#1b1b1b',t:'#ffffff'}};
 const SH={inhab:'Bloq.',prev:'Prev.',social:'Social',prod:'Prod.',lider:'Líder',pastoral:'Pastoral',frontline:'Front'};
 const OFF=new Set(['1B11','4B02','4B03','4B04','4B05','4B06','4B07','4B08','4B09','4B10','4B11']);
@@ -297,7 +300,12 @@ Object.defineProperty(st,'seats',{get(){const p=plan();return st.day[p]||(st.day
 st.date=ymd(next);$('date').value=st.date;
 const plan=()=>`${st.date}_${st.svc}`;
 
-$('tabs').innerHTML=SVCS.map(([k,l])=>`<button role="tab" data-s="${k}" aria-selected="${k===st.svc}">${l}</button>`).join('');
+function renderTabs(){
+  SVCS=BASE_SVCS.concat((SPECIAL[st.date]||[]).map(x=>[x.key,x.label]));
+  if(!SVCS.some(([k])=>k===st.svc))st.svc=SVCS[0][0];
+  $('tabs').innerHTML=SVCS.map(([k,l])=>`<button role="tab" data-s="${k}" aria-selected="${k===st.svc}"${k.startsWith('nav')||!/^\d+$/.test(k)?' class="sp"':''}>${esc(l)}</button>`).join('');
+}
+renderTabs();
 $('edGroup').innerHTML=Object.entries(G).map(([k,g])=>`<option value="${k}">${g.l}</option>`).join('');
 $('legend').innerHTML=Object.entries(G).filter(([k])=>k).map(([k,g])=>`<span style="background:${g.c};color:${g.t}">${g.l}</span>`).join('');
 
@@ -387,8 +395,8 @@ async function toggleSvc(k){
   if(!v.name){toast('Primero escribí y guardá el nombre');return}
   const pk=st.date+'_'+k,o=(st.day[pk]||{})[id];const on=linkedSvcs(id,v.name).includes(k);
   st.undo.push([[id,o?{...o}:null,pk]]);
-  if(on){await applyMany([[id,o.group?{group:o.group}:null,pk]]);toast(`${v.name} ya no está en ${k.slice(0,2)}:${k.slice(2)}`)}
-  else{await applyMany([[id,{name:v.name,group:v.group},pk]]);toast(o&&o.name?`${v.name} reemplaza a ${o.name} a las ${k.slice(0,2)}:${k.slice(2)}`:`${v.name} también a las ${k.slice(0,2)}:${k.slice(2)}`)}
+  if(on){await applyMany([[id,o.group?{group:o.group}:null,pk]]);toast(`${v.name} ya no está en ${svcName(k)}`)}
+  else{await applyMany([[id,{name:v.name,group:v.group},pk]]);toast(o&&o.name?`${v.name} reemplaza a ${o.name} a las ${svcName(k)}`:`${v.name} también a las ${svcName(k)}`)}
   renderSvcs();
 }
 const fold=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -509,7 +517,7 @@ function setLive(t,on){$('live').className='live'+(on?' on':'');$('live').lastEl
 
 // events
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.svc=b.dataset.s;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));fillCopy();load()};
-$('date').onchange=e=>{st.date=e.target.value;fillCopy();load()};
+$('date').onchange=e=>{st.date=e.target.value;renderTabs();fillCopy();load()};
 $('map').addEventListener('click',e=>{
   const rn=e.target.closest('.rn[data-r]');
   if(rn){selectRow(+rn.dataset.r,rn.dataset.s);return}
@@ -531,7 +539,7 @@ const saveEd=()=>{if(!st.sel)return;const id=st.sel,v=st.seats[id]||{};const n=c
   const links=linkedSvcs(id,v.name),val={name:n,group:g};
   const list=[[id,val],...links.map(k=>[id,n?val:null,st.date+'_'+k])];
   st.undo.push(list.map(([i,,pk])=>{const o=(st.day[pk||plan()]||{})[i];return[i,o?{...o}:null,pk]}));
-  applyMany(list);if(links.length&&n)toast('Cambiado también en '+links.map(k=>k.slice(0,2)+':'+k.slice(2)).join(' y '))};
+  applyMany(list);if(links.length&&n)toast('Cambiado también en '+links.map(svcName).join(' y '))};
 $('edSave').onclick=()=>{saveEd();toast('Guardado')};
 $('edName').addEventListener('keydown',e=>{
   if(e.key==='Enter'||(e.key==='Tab'&&!e.shiftKey)){const q=$('edName').value.trim(),top=q&&suggest(q)[0];
@@ -780,6 +788,7 @@ else{
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'people'},pl=>{const n=pl.new?.name;if(n&&!st.people.includes(n)){st.people.push(n);renderPeople()}})
     .subscribe(s=>{const was=st.ok;st.ok=s==='SUBSCRIBED';liveLabel();if(st.ok&&was===false)fetchPlan()});
   loadPresets();
+  st.sb.from('special_services').select('*').order('ord').then(({data})=>{if(!data)return;for(const k in SPECIAL)delete SPECIAL[k];for(const r of data)(SPECIAL[r.date]||(SPECIAL[r.date]=[])).push(r);renderTabs();if(st.mode==='live')fetchPlan()});
   st.sb.channel('presets').on('postgres_changes',{event:'*',schema:'public',table:'presets'},()=>loadPresets()).subscribe();
   st.sb.from('people').select('name').then(({data})=>{if(data){st.people=data.map(r=>r.name);renderPeople()}});
   load();
